@@ -37,11 +37,11 @@ FLUSH PRIVILEGES;
 
 2. Salin `.env.production.example` ke environment server, isi seluruh nilai `GANTI_*`, dan pastikan `DEMO_MODE=false`.
 3. Muat environment tersebut lalu jalankan `npm run db:init`.
-4. Jalankan `npm run verify` dan `npm run build:deploy`.
+4. Jalankan `npm run verify` dan `npm run build:cpanel`.
 
 Database produksi baru tidak berisi lead, aktivitas, kampanye, biaya, sesi, atau akun demo. Hanya pengaturan dasar, empat brand, status pipeline, dan satu admin awal dari environment yang dibuat. Setelah admin terbentuk, hapus `INITIAL_ADMIN_PASSWORD` dari environment.
 
-Hasil siap hosting berada di `.next/standalone`. Untuk deployment manual cPanel gunakan panduan [`deploy/CPANEL-MANUAL.md`](deploy/CPANEL-MANUAL.md).
+Paket siap upload berada di `DEPLOY-CPANEL-BARU/crm-smi-cpanel.tar.gz`. Untuk deployment manual cPanel gunakan panduan [`deploy/CPANEL-MANUAL.md`](deploy/CPANEL-MANUAL.md).
 
 ## Fitur yang berfungsi
 
@@ -63,7 +63,7 @@ Hasil siap hosting berada di `.next/standalone`. Untuk deployment manual cPanel 
 
 ```bash
 npm run verify
-npm run build:deploy
+npm run build:cpanel
 ```
 
 Pengujian otomatis mencakup normalisasi WhatsApp, duplikat, aktivitas, perubahan Deal, audit, akses tim, koreksi admin, biaya harian, dan migrasi state demo. Endpoint health tersedia di `/api/health`.
