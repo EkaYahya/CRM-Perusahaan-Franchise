@@ -3,6 +3,13 @@ import path from "node:path";
 import mysql from "mysql2/promise";
 import bcrypt from "bcryptjs";
 
+for (const envFile of [".env.production", ".env"]) {
+  try {
+    process.loadEnvFile(path.resolve(envFile));
+    break;
+  } catch {}
+}
+
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL belum diisi pada environment aktif.");
 

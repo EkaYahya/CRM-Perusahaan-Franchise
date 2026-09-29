@@ -21,6 +21,7 @@ await fs.cp(path.join(root,"database"),path.join(standalone,"database"),{recursi
 await fs.mkdir(path.join(standalone,"scripts"),{recursive:true});
 await fs.copyFile(path.join(root,"scripts","init-db.mjs"),path.join(standalone,"scripts","init-db.mjs"));
 await fs.copyFile(path.join(root,".env.production.example"),path.join(standalone,".env.production.example"));
+await fs.copyFile(path.join(root,".env.cpanel.example"),path.join(standalone,".env.cpanel.example"));
 await fs.copyFile(path.join(root,"package-lock.json"),path.join(standalone,"package-lock.json"));
 await fs.copyFile(path.join(root,"README.md"),path.join(standalone,"README.md"));
 console.log(`Paket deploy siap di ${standalone}`);

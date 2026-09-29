@@ -41,7 +41,7 @@ FLUSH PRIVILEGES;
 
 Database produksi baru tidak berisi lead, aktivitas, kampanye, biaya, sesi, atau akun demo. Hanya pengaturan dasar, empat brand, status pipeline, dan satu admin awal dari environment yang dibuat. Setelah admin terbentuk, hapus `INITIAL_ADMIN_PASSWORD` dari environment.
 
-Hasil siap hosting berada di `.next/standalone`. Instruksi server, Nginx, TLS, health check, update, dan rollback tersedia di [`deploy/README.md`](deploy/README.md).
+Hasil siap hosting berada di `.next/standalone`. Untuk deployment manual cPanel gunakan panduan [`deploy/CPANEL-MANUAL.md`](deploy/CPANEL-MANUAL.md).
 
 ## Fitur yang berfungsi
 
