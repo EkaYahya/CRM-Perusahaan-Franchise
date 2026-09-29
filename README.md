@@ -4,7 +4,7 @@ Aplikasi CRM multi-pengguna untuk Digital Marketing, Account Executive, Lead AE,
 
 ## Versi lokal
 
-Versi lokal memakai data demo di memori dan tidak pernah menyentuh database produksi. Salin `.env.local.example` menjadi `.env.local`, lalu jalankan:
+Versi lokal memakai data demo di memori dan tidak pernah menyentuh database produksi. Salin `.env.local.example` menjadi `.env.development.local`, lalu jalankan:
 
 ```bash
 npm install
@@ -75,7 +75,7 @@ Struktur atribusi sudah tersedia, tetapi integrasi tetap ditandai belum aktif. P
 ## Struktur penting
 
 - `database/schema.sql` — skema MySQL dan master data awal.
-- `scripts/init-db.ts` — migrasi non-destruktif dan pembuatan admin awal.
+- `scripts/init-db.mjs` — migrasi non-destruktif dan pembuatan admin awal.
 - `lib/data.ts` — aturan akses, query, duplikat, audit, dashboard, dan laporan.
 - `app/api` — endpoint server tervalidasi.
 - `app/(crm)` — halaman aplikasi.

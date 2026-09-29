@@ -1,11 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import mysql from "mysql2/promise";
-import type { RowDataPacket } from "mysql2/promise";
 import bcrypt from "bcryptjs";
 
 const url = process.env.DATABASE_URL;
-if (!url) throw new Error("DATABASE_URL belum diisi. Salin .env.example menjadi .env.local.");
+if (!url) throw new Error("DATABASE_URL belum diisi pada environment aktif.");
 
 const pool = mysql.createPool({ uri: url, multipleStatements: true });
 const schema = await fs.readFile(path.join(process.cwd(), "database", "schema.sql"), "utf8");
@@ -13,16 +12,16 @@ await pool.query(schema);
 
 // CREATE TABLE IF NOT EXISTS tidak menambah kolom baru pada instalasi lama.
 // Migrasi kecil ini menjaga database yang sudah berjalan tetap kompatibel.
-async function hasColumn(table: string, column: string) {
-  const [rows] = await pool.execute<RowDataPacket[]>(
+async function hasColumn(table, column) {
+  const [rows] = await pool.execute(
     "SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND column_name=? LIMIT 1",
     [table, column]
   );
   return rows.length > 0;
 }
 
-async function hasIndex(table: string, index: string) {
-  const [rows] = await pool.execute<RowDataPacket[]>(
+async function hasIndex(table, index) {
+  const [rows] = await pool.execute(
     "SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=? AND index_name=? LIMIT 1",
     [table, index]
   );
@@ -34,7 +33,7 @@ const addedColumns = [
   ["brands", "logo_url", "TEXT NULL"],
   ["campaign_costs", "notes", "VARCHAR(500) NULL"],
   ["campaign_costs", "created_by", "BIGINT UNSIGNED NULL"]
-] as const;
+];
 
 for (const [table, column, definition] of addedColumns) {
   if (!(await hasColumn(table, column))) {
@@ -50,7 +49,7 @@ if (!(await hasIndex("users", "idx_users_manager"))) {
 const adminName = process.env.INITIAL_ADMIN_NAME?.trim();
 const adminEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
 const adminPassword = process.env.INITIAL_ADMIN_PASSWORD;
-const [adminRows] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) count FROM users WHERE role='ADMIN' AND active=TRUE");
+const [adminRows] = await pool.query("SELECT COUNT(*) count FROM users WHERE role='ADMIN' AND active=TRUE");
 const hasAdmin = Number(adminRows[0]?.count || 0) > 0;
 
 if ((!adminName || !adminEmail || !adminPassword) && !hasAdmin) {

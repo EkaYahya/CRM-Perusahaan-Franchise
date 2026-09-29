@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "db:init": "tsx scripts/init-db.ts",
+    "db:init": "node scripts/init-db.mjs",
     "verify": "npm run lint && npm test && npm run build"
   },
   "dependencies": {
@@ -23,13 +23,15 @@
     "react-dom": "^19.2.0",
     "zod": "^4.1.12"
   },
+  "overrides": {
+    "uuid": "11.1.1"
+  },
   "devDependencies": {
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "eslint": "^9.39.0",
     "eslint-config-next": "^16.0.1",
-    "tsx": "^4.20.6",
     "typescript": "^5.9.3",
     "vitest": "^4.0.7"
   }
