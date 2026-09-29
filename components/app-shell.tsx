@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ContactRound, LayoutDashboard, LogOut, Plus, Settings, SlidersHorizontal, UserRound, UsersRound, WalletCards } from "lucide-react";
+import { useState } from "react";
+import { BarChart3, ContactRound, LayoutDashboard, LogOut, Menu, Plus, Settings, SlidersHorizontal, UsersRound, WalletCards, X } from "lucide-react";
 import Image from "next/image";
 import type { AppSettings, Role, User } from "@/lib/types";
 import { initials, roleLabel } from "@/lib/utils";
@@ -19,7 +20,10 @@ const nav = [
 
 export function AppShell({ children, user, settings, demo }: { children: React.ReactNode; user: User; settings: AppSettings; demo: boolean }) {
   const pathname = usePathname();
+  const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
   const allowed = nav.filter((item) => !item.roles || item.roles.includes(user.role));
+  const canCreate=["ADMIN","AE","LEAD_AE"].includes(user.role);
+  const mobileExtras=allowed.filter((item)=>!["/dashboard","/leads","/pipeline"].includes(item.href)&&(canCreate||item.href!=="/reports"));
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   return <div className="app-shell">
     <aside className="sidebar">
@@ -34,15 +38,13 @@ export function AppShell({ children, user, settings, demo }: { children: React.R
       <header className="topbar"><div><div className="topbar-title">{settings.siteName}</div><div className="topbar-team">{settings.teamName}</div></div>{demo ? <span className="demo-badge">Mode demo · data sementara</span> : <span className="badge"><span className="badge-dot" style={{background:"#059669"}}/>MySQL terhubung</span>}</header>
       <div className="content">{children}</div>
     </main>
-    <nav className={`mobile-nav ${["LEAD_AE","ADMIN"].includes(user.role)?"six":""}`}>
+    {mobileMenuOpen&&<><button className="mobile-menu-backdrop" aria-label="Tutup menu" onClick={()=>setMobileMenuOpen(false)}/><section className="mobile-menu-sheet" aria-label="Menu akun"><div className="mobile-menu-head"><div className="user-box"><div className="avatar">{initials(user.name)}</div><div><strong>{user.name}</strong><span>{roleLabel(user.role)}</span></div></div><button className="icon-btn" onClick={()=>setMobileMenuOpen(false)} aria-label="Tutup menu"><X size={18}/></button></div>{mobileExtras.length>0&&<div className="mobile-menu-grid">{mobileExtras.map(({href,label,icon:Icon})=><Link key={href} href={href} className={active(href)?"active":""} onClick={()=>setMobileMenuOpen(false)}><Icon size={18}/><span>{label}</span></Link>)}</div>}<form action="/api/auth/logout" method="post"><button className="mobile-logout"><LogOut size={18}/><span>Keluar dari akun</span></button></form></section></>}
+    <nav className="mobile-nav">
       <Link className={`mobile-link ${active("/dashboard")?"active":""}`} href="/dashboard"><LayoutDashboard size={20}/><span>Beranda</span></Link>
       <Link className={`mobile-link ${active("/leads")?"active":""}`} href="/leads"><UsersRound size={20}/><span>Lead</span></Link>
-      {["ADMIN","AE","LEAD_AE"].includes(user.role)?<Link className="mobile-link primary" href="/leads?new=1"><span><Plus size={22}/></span><span>Tambah</span></Link>:<span aria-hidden="true"/>}
+      {canCreate?<Link className="mobile-link primary" href="/leads?new=1"><span><Plus size={22}/></span><span>Tambah</span></Link>:<Link className={`mobile-link ${active("/reports")?"active":""}`} href="/reports"><BarChart3 size={20}/><span>Laporan</span></Link>}
       <Link className={`mobile-link ${active("/pipeline")?"active":""}`} href="/pipeline"><SlidersHorizontal size={20}/><span>Pipeline</span></Link>
-      {user.role==="ADMIN"&&<><Link className={`mobile-link ${active("/ad-costs")?"active":""}`} href="/ad-costs"><WalletCards size={20}/><span>Biaya</span></Link><Link className={`mobile-link ${active("/settings")?"active":""}`} href="/settings"><Settings size={20}/><span>Setting</span></Link></>}
-      {user.role==="MANAGEMENT"&&<Link className={`mobile-link ${active("/reports")?"active":""}`} href="/reports"><BarChart3 size={20}/><span>Laporan</span></Link>}
-      {user.role==="LEAD_AE"&&<><Link className={`mobile-link ${active("/reports")?"active":""}`} href="/reports"><BarChart3 size={20}/><span>Laporan</span></Link><Link className={`mobile-link ${active("/team")?"active":""}`} href="/team"><UsersRound size={20}/><span>Tim AE</span></Link></>}
-      {user.role==="AE"&&<Link className={`mobile-link ${active("/leads")?"active":""}`} href="/leads"><UserRound size={20}/><span>Lead Saya</span></Link>}
+      <button type="button" className={`mobile-link mobile-menu-trigger ${mobileMenuOpen?"active":""}`} onClick={()=>setMobileMenuOpen((open)=>!open)} aria-expanded={mobileMenuOpen}><Menu size={20}/><span>Menu</span></button>
     </nav>
   </div>;
 }

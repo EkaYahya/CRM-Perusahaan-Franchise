@@ -58,6 +58,7 @@ await call("Network.setCookie", { name: "crm_session", value: session, url: base
 const captures = email.startsWith("admin") ? [
   ["ad-costs-desktop.png", "/ad-costs", 1440, 900, false],
   ["ad-costs-mobile.png", "/ad-costs", 390, 844, true],
+  ["mobile-menu-admin.png", "/dashboard", 390, 844, true, "menu"],
   ["settings-logo-desktop.png", "/settings", 1440, 900, false]
 ] : [
   ["team-mobile.png", "/team", 390, 844, true],
@@ -66,10 +67,14 @@ const captures = email.startsWith("admin") ? [
   ["reports-desktop.png", "/reports", 1440, 900, false]
 ];
 
-for (const [name, route, width, height, mobile] of captures) {
+for (const [name, route, width, height, mobile, action] of captures) {
   await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
   await call("Page.navigate", { url: `${base}${route}` });
   await delay(900);
+  if (action === "menu") {
+    await call("Runtime.evaluate", { expression: "document.querySelector('.mobile-menu-trigger')?.click()" });
+    await delay(250);
+  }
   const screenshot = await call("Page.captureScreenshot", { format: "png", captureBeyondViewport: false, fromSurface: true });
   await fs.writeFile(path.join(output, name), Buffer.from(screenshot.data, "base64"));
 }
