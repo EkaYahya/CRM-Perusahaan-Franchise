@@ -21,6 +21,8 @@ await fs.cp(standalone,stage,{
     return !relative.split(path.sep).includes("node_modules");
   }
 });
+await fs.rm(path.join(stage,".next","static"),{recursive:true,force:true});
+await fs.cp(path.join(root,".next","static"),path.join(stage,".next","static"),{recursive:true});
 await fs.rm(path.join(stage,"public"),{recursive:true,force:true});
 await fs.cp(path.join(root,"public"),path.join(stage,"public"),{
   recursive:true,
