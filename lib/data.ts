@@ -1,0 +1,455 @@
+import bcrypt from "bcryptjs";
+import crypto from "node:crypto";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import { getPool, isDemoMode } from "@/lib/db";
+import { canSeeAll, getDemoStore } from "@/lib/demo-store";
+import type { Activity, AppSettings, Brand, Campaign, CampaignMetric, DailyCampaignCost, DashboardData, HistoryItem, Lead, LeadInput, MetaData, PipelineStatus, Role, TeamMemberProgress, User } from "@/lib/types";
+import { normalizePhone } from "@/lib/utils";
+
+export interface LeadFilters {
+  q?: string; brand?: string; source?: string; status?: string; ae?: string;
+  from?: string; to?: string; limit?: number;
+}
+
+const dateIso = (value: unknown) => value ? new Date(value as string).toISOString() : null;
+const bool = (value: unknown) => Boolean(Number(value));
+const cleanUser = (user: User & { passwordHash?: string }): User => ({ id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, managerId: user.managerId ?? null, managerName: user.managerName || "" });
+
+export async function authenticateUser(email: string, password: string): Promise<User | null> {
+  if (isDemoMode()) {
+    const user = getDemoStore().users.find((item) => item.email.toLowerCase() === email.toLowerCase() && item.active);
+    return user && await bcrypt.compare(password, user.passwordHash) ? cleanUser(user) : null;
+  }
+  const [rows] = await getPool().execute<RowDataPacket[]>("SELECT id,name,email,role,active,manager_id managerId,password_hash passwordHash FROM users WHERE email=? AND active=TRUE LIMIT 1", [email]);
+  const user = rows[0] as (User & { passwordHash: string }) | undefined;
+  return user && await bcrypt.compare(password, user.passwordHash) ? cleanUser({ ...user, active: bool(user.active) }) : null;
+}
+
+export async function createSession(userId: number) {
+  const token = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 7;
+  if (isDemoMode()) getDemoStore().sessions.set(tokenHash, { userId, expiresAt });
+  else await getPool().execute("INSERT INTO sessions (user_id,token_hash,expires_at) VALUES (?,?,?)", [userId, tokenHash, new Date(expiresAt)]);
+  return { token, expiresAt };
+}
+
+export async function getUserBySession(token?: string): Promise<User | null> {
+  if (!token) return null;
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  if (isDemoMode()) {
+    const session = getDemoStore().sessions.get(hash);
+    if (!session || session.expiresAt < Date.now()) return null;
+    const user = getDemoStore().users.find((item) => item.id === session.userId && item.active);
+    return user ? cleanUser(user) : null;
+  }
+  const [rows] = await getPool().execute<RowDataPacket[]>(`SELECT u.id,u.name,u.email,u.role,u.active,u.manager_id managerId FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>NOW() AND u.active=TRUE LIMIT 1`, [hash]);
+  const user = rows[0] as User | undefined;
+  return user ? { ...user, active: bool(user.active) } : null;
+}
+
+export async function deleteSession(token?: string) {
+  if (!token) return;
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  if (isDemoMode()) getDemoStore().sessions.delete(hash);
+  else await getPool().execute("DELETE FROM sessions WHERE token_hash=?", [hash]);
+}
+
+export async function getSettings(): Promise<AppSettings> {
+  if (isDemoMode()) return { ...getDemoStore().settings };
+  const [rows] = await getPool().query<RowDataPacket[]>("SELECT setting_key,setting_value FROM settings");
+  const values = Object.fromEntries(rows.map((row) => [row.setting_key, row.setting_value]));
+  return {
+    companyName: values.companyName || "PT Sukses Makmur Intertama",
+    siteName: values.siteName || "CRM Lead Kemitraan",
+    teamName: values.teamName || "DM Eka Yahya",
+    autoAssign: values.autoAssign === "true",
+    timezone: values.timezone || "Asia/Jakarta",
+    logoUrl: values.logoUrl || ""
+  };
+}
+
+export async function getMeta(): Promise<MetaData> {
+  if (isDemoMode()) {
+    const store = getDemoStore();
+    return { brands: [...store.brands], statuses: [...store.statuses], users: store.users.map(cleanUser), campaigns: [...store.campaigns], settings: { ...store.settings } };
+  }
+  const pool = getPool();
+  const [[brandRows], [statusRows], [userRows], [campaignRows], settings] = await Promise.all([
+    pool.query<RowDataPacket[]>("SELECT id,name,color,COALESCE(logo_url,'') logoUrl,active FROM brands ORDER BY active DESC,name"),
+    pool.query<RowDataPacket[]>("SELECT id,name,slug,color,position,active FROM pipeline_statuses ORDER BY position"),
+    pool.query<RowDataPacket[]>("SELECT u.id,u.name,u.email,u.role,u.active,u.manager_id managerId,COALESCE(m.name,'') managerName FROM users u LEFT JOIN users m ON m.id=u.manager_id ORDER BY u.active DESC,u.name"),
+    pool.query<RowDataPacket[]>("SELECT id,name,source,active FROM campaigns ORDER BY active DESC,name"),
+    getSettings()
+  ]);
+  return {
+    brands: brandRows.map((r) => ({ ...r, logoUrl:String(r.logoUrl||""), active: bool(r.active) })) as Brand[],
+    statuses: statusRows.map((r) => ({ ...r, active: bool(r.active) })) as PipelineStatus[],
+    users: userRows.map((r) => ({ ...r, active: bool(r.active) })) as User[],
+    campaigns: campaignRows.map((r) => ({ ...r, active: bool(r.active) })) as Campaign[], settings
+  };
+}
+
+const leadSelect = `SELECT l.id,l.contact_id contactId,c.name,c.whatsapp,c.city,l.brand_id brandId,b.name brandName,b.color brandColor,COALESCE(b.logo_url,'') brandLogoUrl,
+ l.package_interest packageInterest,l.budget,l.business_location businessLocation,l.needs,l.entered_at enteredAt,l.source,
+ l.campaign_id campaignId,COALESCE(cp.name,l.campaign_name,'') campaignName,COALESCE(l.adset,'') adset,COALESCE(l.ad_name,'') adName,
+ COALESCE(l.landing_page,'') landingPage,COALESCE(l.utm_source,'') utmSource,COALESCE(l.utm_medium,'') utmMedium,
+ COALESCE(l.utm_campaign,'') utmCampaign,COALESCE(l.utm_content,'') utmContent,COALESCE(l.utm_term,'') utmTerm,COALESCE(l.click_id,'') clickId,
+ l.assigned_to assignedTo,COALESCE(u.name,'Belum dibagikan') assignedName,l.status_id statusId,ps.name statusName,ps.slug statusSlug,ps.color statusColor,
+ l.potential_value potentialValue,l.deal_value dealValue,l.next_followup nextFollowup,COALESCE(l.lost_reason,'') lostReason,l.created_at createdAt,l.updated_at updatedAt
+ FROM leads l JOIN contacts c ON c.id=l.contact_id JOIN brands b ON b.id=l.brand_id JOIN pipeline_statuses ps ON ps.id=l.status_id
+ LEFT JOIN users u ON u.id=l.assigned_to LEFT JOIN campaigns cp ON cp.id=l.campaign_id`;
+
+function mapLead(row: RowDataPacket): Lead {
+  return { ...row, brandLogoUrl:String(row.brandLogoUrl||""), id: Number(row.id), contactId: Number(row.contactId), brandId: Number(row.brandId), campaignId: row.campaignId == null ? null : Number(row.campaignId), assignedTo: row.assignedTo == null ? null : Number(row.assignedTo), statusId: Number(row.statusId), budget: row.budget == null ? null : Number(row.budget), potentialValue: row.potentialValue == null ? null : Number(row.potentialValue), dealValue: row.dealValue == null ? null : Number(row.dealValue), enteredAt: dateIso(row.enteredAt)!, nextFollowup: dateIso(row.nextFollowup), createdAt: dateIso(row.createdAt)!, updatedAt: dateIso(row.updatedAt)! } as Lead;
+}
+
+function demoCanAccessLead(lead: Lead, user: User, reportingScope = false) {
+  if (canSeeAll(user.role, reportingScope) || lead.assignedTo === user.id) return true;
+  if (user.role === "LEAD_AE") return getDemoStore().users.some((member) => member.id === lead.assignedTo && member.managerId === user.id);
+  return false;
+}
+
+function filterDemoLeads(leads: Lead[], user: User, f: LeadFilters, reportingScope = false) {
+  const q = f.q?.toLowerCase();
+  return leads.filter((lead) => {
+    if (!demoCanAccessLead(lead,user,reportingScope)) return false;
+    if (q && !`${lead.name} ${lead.whatsapp} ${lead.city} ${lead.campaignName}`.toLowerCase().includes(q)) return false;
+    if (f.brand && String(lead.brandId) !== f.brand) return false;
+    if (f.source && lead.source !== f.source) return false;
+    if (f.status && String(lead.statusId) !== f.status) return false;
+    if (f.ae && String(lead.assignedTo) !== f.ae) return false;
+    if (f.from && lead.enteredAt.slice(0, 10) < f.from) return false;
+    if (f.to && lead.enteredAt.slice(0, 10) > f.to) return false;
+    return true;
+  }).sort((a, b) => b.enteredAt.localeCompare(a.enteredAt)).slice(0, f.limit || 500);
+}
+
+export async function listLeads(user: User, filters: LeadFilters = {}, reportingScope = false): Promise<Lead[]> {
+  if (isDemoMode()) return filterDemoLeads(getDemoStore().leads, user, filters, reportingScope);
+  const where: string[] = ["1=1"];
+  const params: Array<string | number> = [];
+  if (!canSeeAll(user.role, reportingScope)) {
+    if (user.role === "LEAD_AE") { where.push("(l.assigned_to=? OR u.manager_id=?)"); params.push(user.id,user.id); }
+    else { where.push("l.assigned_to=?"); params.push(user.id); }
+  }
+  if (filters.q) { where.push("(c.name LIKE ? OR c.whatsapp LIKE ? OR c.city LIKE ? OR cp.name LIKE ?)"); const q = `%${filters.q}%`; params.push(q,q,q,q); }
+  if (filters.brand) { where.push("l.brand_id=?"); params.push(filters.brand); }
+  if (filters.source) { where.push("l.source=?"); params.push(filters.source); }
+  if (filters.status) { where.push("l.status_id=?"); params.push(filters.status); }
+  if (filters.ae) { where.push("l.assigned_to=?"); params.push(filters.ae); }
+  if (filters.from) { where.push("DATE(l.entered_at)>=?"); params.push(filters.from); }
+  if (filters.to) { where.push("DATE(l.entered_at)<=?"); params.push(filters.to); }
+  params.push(Math.min(filters.limit || 500, 2000));
+  const [rows] = await getPool().execute<RowDataPacket[]>(`${leadSelect} WHERE ${where.join(" AND ")} ORDER BY l.entered_at DESC LIMIT ?`, params);
+  return rows.map(mapLead);
+}
+
+export async function getLeadDetail(id: number, user: User): Promise<{ lead: Lead; activities: Activity[]; history: HistoryItem[] } | null> {
+  if (isDemoMode()) {
+    const store = getDemoStore();
+    const lead = store.leads.find((item) => item.id === id);
+    if (!lead || !demoCanAccessLead(lead,user)) return null;
+    return { lead: { ...lead }, activities: store.activities.filter((a) => a.leadId === id).sort((a,b) => b.occurredAt.localeCompare(a.occurredAt)), history: store.history.filter((h) => h.leadId === id).sort((a,b) => b.changedAt.localeCompare(a.changedAt)) };
+  }
+  const visibility = canSeeAll(user.role) ? "" : user.role === "LEAD_AE" ? " AND (l.assigned_to=? OR u.manager_id=?)" : " AND l.assigned_to=?";
+  const visibilityParams = canSeeAll(user.role) ? [id] : user.role === "LEAD_AE" ? [id,user.id,user.id] : [id,user.id];
+  const [leadRows] = await getPool().execute<RowDataPacket[]>(`${leadSelect} WHERE l.id=?${visibility} LIMIT 1`, visibilityParams);
+  if (!leadRows[0]) return null;
+  const [[activityRows], [historyRows]] = await Promise.all([
+    getPool().execute<RowDataPacket[]>(`SELECT a.id,a.lead_id leadId,a.type,a.note,a.occurred_at occurredAt,a.next_followup nextFollowup,u.name userName FROM activities a JOIN users u ON u.id=a.user_id WHERE a.lead_id=? ORDER BY a.occurred_at DESC`, [id]),
+    getPool().execute<RowDataPacket[]>(`SELECT h.id,h.lead_id leadId,COALESCE(fs.name,'—') fromStatus,ts.name toStatus,h.changed_at changedAt,u.name userName FROM status_history h LEFT JOIN pipeline_statuses fs ON fs.id=h.from_status_id JOIN pipeline_statuses ts ON ts.id=h.to_status_id JOIN users u ON u.id=h.changed_by WHERE h.lead_id=? ORDER BY h.changed_at DESC`, [id])
+  ]);
+  return {
+    lead: mapLead(leadRows[0]),
+    activities: activityRows.map((r) => ({ ...r, id: Number(r.id), leadId: Number(r.leadId), occurredAt: dateIso(r.occurredAt)!, nextFollowup: dateIso(r.nextFollowup) })) as Activity[],
+    history: historyRows.map((r) => ({ ...r, id: Number(r.id), leadId: Number(r.leadId), changedAt: dateIso(r.changedAt)! })) as HistoryItem[]
+  };
+}
+
+async function autoAssignee(): Promise<number | null> {
+  const settings = await getSettings();
+  if (!settings.autoAssign) return null;
+  if (isDemoMode()) return getDemoStore().users.filter((u) => u.active && ["AE","LEAD_AE"].includes(u.role)).sort((a,b) => getDemoStore().leads.filter((l) => l.assignedTo === a.id).length - getDemoStore().leads.filter((l) => l.assignedTo === b.id).length)[0]?.id || null;
+  const [rows] = await getPool().query<RowDataPacket[]>("SELECT id FROM users WHERE active=TRUE AND role IN ('AE','LEAD_AE') ORDER BY COALESCE(last_assigned_at,'1970-01-01') ASC LIMIT 1");
+  return rows[0] ? Number(rows[0].id) : null;
+}
+
+export async function createLead(input: LeadInput, actor: User): Promise<{ lead: Lead; duplicate: boolean }> {
+  const phone = normalizePhone(input.whatsapp);
+  const assignedTo = actor.role === "ADMIN" ? (input.assignedTo || await autoAssignee()) : actor.id;
+  if (isDemoMode()) {
+    const store = getDemoStore();
+    const existing = store.leads.find((l) => normalizePhone(l.whatsapp) === phone && l.brandId === input.brandId);
+    if (existing) {
+      if (!demoCanAccessLead(existing,actor)) throw new Error("Kontak ini sudah tercatat untuk brand yang sama");
+      return { lead: existing, duplicate: true };
+    }
+    const brand = store.brands.find((b) => b.id === input.brandId)!;
+    const status = store.statuses.find((s) => s.id === (input.statusId || 1)) || store.statuses[0];
+    const assignee = store.users.find((u) => u.id === assignedTo);
+    const now = new Date().toISOString();
+    const lead: Lead = {
+      id: store.ids.lead++, contactId: store.ids.lead + 1000, name: input.name, whatsapp: phone, city: input.city || "", brandId: input.brandId,
+      brandName: brand.name, brandColor: brand.color, brandLogoUrl: brand.logoUrl, packageInterest: input.packageInterest || "", budget: input.budget || null,
+      businessLocation: input.businessLocation || "", needs: input.needs || "", enteredAt: now, source: input.source,
+      campaignId: input.campaignId || null, campaignName: input.campaignName || store.campaigns.find((c) => c.id === input.campaignId)?.name || "",
+      adset: input.adset || "", adName: input.adName || "", landingPage: input.landingPage || "", utmSource: input.utmSource || "",
+      utmMedium: input.utmMedium || "", utmCampaign: input.utmCampaign || "", utmContent: input.utmContent || "", utmTerm: input.utmTerm || "", clickId: input.clickId || "",
+      assignedTo, assignedName: assignee?.name || "Belum dibagikan", statusId: status.id, statusName: status.name, statusSlug: status.slug, statusColor: status.color,
+      potentialValue: input.potentialValue || null, dealValue: null, nextFollowup: input.nextFollowup || null, lostReason: "", createdAt: now, updatedAt: now
+    };
+    store.leads.unshift(lead);
+    store.history.push({ id: store.ids.history++, leadId: lead.id, fromStatus: "—", toStatus: status.name, changedAt: now, userName: actor.name });
+    return { lead, duplicate: false };
+  }
+  const pool = getPool();
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [contactRows] = await connection.execute<RowDataPacket[]>("SELECT id FROM contacts WHERE normalized_whatsapp=? FOR UPDATE", [phone]);
+    let contactId: number;
+    if (contactRows[0]) {
+      contactId = Number(contactRows[0].id);
+      await connection.execute("UPDATE contacts SET name=?,whatsapp=?,city=? WHERE id=?", [input.name, phone, input.city || null, contactId]);
+    } else {
+      const [result] = await connection.execute<ResultSetHeader>("INSERT INTO contacts (name,whatsapp,normalized_whatsapp,city) VALUES (?,?,?,?)", [input.name, phone, phone, input.city || null]);
+      contactId = result.insertId;
+    }
+    const [duplicates] = await connection.execute<RowDataPacket[]>("SELECT id FROM leads WHERE contact_id=? AND brand_id=?", [contactId,input.brandId]);
+    if (duplicates[0]) {
+      await connection.rollback();
+      const detail = await getLeadDetail(Number(duplicates[0].id), actor);
+      if (!detail) throw new Error("Kontak ini sudah tercatat untuk brand yang sama");
+      return { lead: detail.lead, duplicate: true };
+    }
+    const statusId = input.statusId || 1;
+    const [result] = await connection.execute<ResultSetHeader>(`INSERT INTO leads (contact_id,brand_id,package_interest,budget,business_location,needs,source,campaign_id,campaign_name,adset,ad_name,landing_page,utm_source,utm_medium,utm_campaign,utm_content,utm_term,click_id,assigned_to,status_id,potential_value,next_followup,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [contactId,input.brandId,input.packageInterest||null,input.budget||null,input.businessLocation||null,input.needs||null,input.source,input.campaignId||null,input.campaignName||null,input.adset||null,input.adName||null,input.landingPage||null,input.utmSource||null,input.utmMedium||null,input.utmCampaign||null,input.utmContent||null,input.utmTerm||null,input.clickId||null,assignedTo,statusId,input.potentialValue||null,input.nextFollowup?new Date(input.nextFollowup):null,actor.id]);
+    await connection.execute("INSERT INTO status_history (lead_id,from_status_id,to_status_id,changed_by) VALUES (?,NULL,?,?)", [result.insertId,statusId,actor.id]);
+    if (assignedTo) await connection.execute("UPDATE users SET last_assigned_at=NOW() WHERE id=?", [assignedTo]);
+    await connection.commit();
+    const detail = await getLeadDetail(result.insertId, actor);
+    return { lead: detail!.lead, duplicate: false };
+  } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
+}
+
+export async function updateLead(id: number, changes: Record<string, unknown>, actor: User) {
+  const detail = await getLeadDetail(id, actor);
+  if (!detail) throw new Error("Lead tidak ditemukan atau tidak dapat diakses");
+  const old = detail.lead;
+  if (actor.role === "LEAD_AE" && old.assignedTo !== actor.id) throw new Error("Lead tim tersedia dalam mode pantau dan hanya dapat diperbarui oleh AE penanggung jawab");
+  const allowedForAe = ["statusId","potentialValue","dealValue","nextFollowup","lostReason"];
+  if (["AE","LEAD_AE"].includes(actor.role) && Object.keys(changes).some((key) => !allowedForAe.includes(key))) throw new Error("Anda tidak boleh mengubah field tersebut");
+  if (isDemoMode()) {
+    const store = getDemoStore(); const lead = store.leads.find((l) => l.id === id)!;
+    if (changes.statusId && Number(changes.statusId) !== lead.statusId) {
+      const next = store.statuses.find((s) => s.id === Number(changes.statusId))!;
+      store.history.push({ id: store.ids.history++, leadId: id, fromStatus: lead.statusName, toStatus: next.name, changedAt: new Date().toISOString(), userName: actor.name });
+      Object.assign(lead, { statusId: next.id, statusName: next.name, statusSlug: next.slug, statusColor: next.color });
+    }
+    if (changes.assignedTo !== undefined) { const assignee = store.users.find((u) => u.id === Number(changes.assignedTo)); lead.assignedTo = changes.assignedTo ? Number(changes.assignedTo) : null; lead.assignedName = assignee?.name || "Belum dibagikan"; }
+    if (actor.role === "ADMIN") {
+      if (changes.whatsapp) {
+        const phone=normalizePhone(String(changes.whatsapp));
+        const targetBrand=Number(changes.brandId||lead.brandId);
+        const collision=store.leads.find((item)=>item.id!==id&&normalizePhone(item.whatsapp)===phone&&item.brandId===targetBrand);
+        if(collision)throw new Error("Nomor WhatsApp sudah tercatat untuk brand tersebut");
+        lead.whatsapp=phone;
+      }
+      if (changes.brandId) { const brand=store.brands.find((item)=>item.id===Number(changes.brandId)); if(!brand)throw new Error("Brand tidak ditemukan"); Object.assign(lead,{brandId:brand.id,brandName:brand.name,brandColor:brand.color,brandLogoUrl:brand.logoUrl}); }
+      if (changes.campaignId !== undefined) { const campaign=store.campaigns.find((item)=>item.id===Number(changes.campaignId)); lead.campaignId=changes.campaignId?Number(changes.campaignId):null; lead.campaignName=campaign?.name||String(changes.campaignName||""); }
+      for (const key of ["name","city","packageInterest","businessLocation","needs","source","adset","adName","landingPage","utmSource","utmMedium","utmCampaign","utmContent","utmTerm","clickId"] as const) if (changes[key] !== undefined) (lead as unknown as Record<string, unknown>)[key] = String(changes[key]||"");
+      if(changes.budget!==undefined)lead.budget=changes.budget==null||changes.budget===""?null:Number(changes.budget);
+    }
+    for (const key of ["potentialValue","dealValue","nextFollowup","lostReason"] as const) if (changes[key] !== undefined) (lead as unknown as Record<string, unknown>)[key] = changes[key] === "" ? null : changes[key];
+    lead.updatedAt = new Date().toISOString(); return lead;
+  }
+  const columns: Record<string,string> = { statusId:"status_id",assignedTo:"assigned_to",potentialValue:"potential_value",dealValue:"deal_value",nextFollowup:"next_followup",lostReason:"lost_reason",brandId:"brand_id",packageInterest:"package_interest",budget:"budget",businessLocation:"business_location",needs:"needs",source:"source",campaignId:"campaign_id",campaignName:"campaign_name",adset:"adset",adName:"ad_name",landingPage:"landing_page",utmSource:"utm_source",utmMedium:"utm_medium",utmCampaign:"utm_campaign",utmContent:"utm_content",utmTerm:"utm_term",clickId:"click_id" };
+  const keys = Object.keys(changes).filter((key) => columns[key]);
+  const contactKeys = actor.role === "ADMIN" ? ["name","whatsapp","city"].filter((key)=>changes[key]!==undefined) : [];
+  if (!keys.length&&!contactKeys.length) return old;
+  const connection = await getPool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const sqlValues: Array<string | number | Date | null> = keys.map((key) => {
+      const value = changes[key];
+      if (value == null || value === "") return null;
+      if (key === "nextFollowup") return new Date(String(value));
+      return typeof value === "number" ? value : String(value);
+    });
+    if(keys.length)await connection.execute(`UPDATE leads SET ${keys.map((k) => `${columns[k]}=?`).join(",")} WHERE id=?`, [...sqlValues,id]);
+    if(contactKeys.length){
+      const contactColumns:Record<string,string>={name:"name",whatsapp:"whatsapp",city:"city"};
+      const values=contactKeys.map((key)=>key==="whatsapp"?normalizePhone(String(changes[key])):String(changes[key]||""));
+      const setParts=contactKeys.map((key)=>`${contactColumns[key]}=?`);
+      if(contactKeys.includes("whatsapp")){setParts.push("normalized_whatsapp=?");values.push(normalizePhone(String(changes.whatsapp)));}
+      await connection.execute(`UPDATE contacts SET ${setParts.join(",")} WHERE id=?`,[...values,old.contactId]);
+    }
+    if (changes.statusId && Number(changes.statusId) !== old.statusId) await connection.execute("INSERT INTO status_history (lead_id,from_status_id,to_status_id,changed_by) VALUES (?,?,?,?)", [id,old.statusId,Number(changes.statusId),actor.id]);
+    await connection.commit();
+  } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
+  return (await getLeadDetail(id, actor))!.lead;
+}
+
+export async function addActivity(leadId: number, input: { type: string; note: string; occurredAt?: string; nextFollowup?: string | null }, actor: User) {
+  const detail = await getLeadDetail(leadId, actor);
+  if (!detail) throw new Error("Lead tidak ditemukan atau tidak dapat diakses");
+  if (actor.role === "LEAD_AE" && detail.lead.assignedTo !== actor.id) throw new Error("Lead tim tersedia dalam mode pantau dan hanya dapat diperbarui oleh AE penanggung jawab");
+  const occurredAt = input.occurredAt ? new Date(input.occurredAt).toISOString() : new Date().toISOString();
+  if (isDemoMode()) {
+    const store = getDemoStore();
+    const activity: Activity = { id: store.ids.activity++, leadId, type: input.type, note: input.note, occurredAt, nextFollowup: input.nextFollowup || null, userName: actor.name };
+    store.activities.push(activity);
+    if (input.nextFollowup) { const lead = store.leads.find((l) => l.id === leadId)!; lead.nextFollowup = input.nextFollowup; lead.updatedAt = new Date().toISOString(); }
+    return activity;
+  }
+  const [result] = await getPool().execute<ResultSetHeader>("INSERT INTO activities (lead_id,user_id,type,note,occurred_at,next_followup) VALUES (?,?,?,?,?,?)", [leadId,actor.id,input.type,input.note,new Date(occurredAt),input.nextFollowup?new Date(input.nextFollowup):null]);
+  if (input.nextFollowup) await getPool().execute("UPDATE leads SET next_followup=? WHERE id=?", [new Date(input.nextFollowup),leadId]);
+  return { id: result.insertId, leadId, type: input.type, note: input.note, occurredAt, nextFollowup: input.nextFollowup || null, userName: actor.name };
+}
+
+export async function getDashboard(user: User, filters: LeadFilters = {}): Promise<DashboardData> {
+  const leads = await listLeads(user, { ...filters, limit: 2000 }, true);
+  const now = Date.now();
+  const deal = leads.filter((l) => l.statusSlug === "deal");
+  const terminal = new Set(["lost","tidak-valid"]);
+  const funnelStatuses = (await getMeta()).statuses.filter((s) => s.active && !terminal.has(s.slug));
+  let firstActivities = new Map<number,string>();
+  let activityCounts = new Map<number,{ activityCount: number; followupCount: number }>();
+  if (isDemoMode()) {
+    const demoUsers=getDemoStore().users;
+    for (const lead of leads) {
+      const first = getDemoStore().activities.filter((a) => a.leadId === lead.id).sort((a,b) => a.occurredAt.localeCompare(b.occurredAt))[0];
+      if (first) firstActivities.set(lead.id,first.occurredAt);
+    }
+    for (const activity of getDemoStore().activities.filter((item)=>leads.some((lead)=>lead.id===item.leadId))) {
+      const activityUser=demoUsers.find((member)=>member.name===activity.userName);
+      if (!activityUser) continue;
+      const current=activityCounts.get(activityUser.id)||{activityCount:0,followupCount:0};
+      current.activityCount++; if(activity.nextFollowup)current.followupCount++;
+      activityCounts.set(activityUser.id,current);
+    }
+  } else if (leads.length) {
+    const ids=leads.map((lead)=>lead.id);
+    const placeholders=ids.map(()=>"?").join(",");
+    const [[firstRows],[countRows]]=await Promise.all([
+      getPool().execute<RowDataPacket[]>(`SELECT lead_id leadId,MIN(occurred_at) firstAt FROM activities WHERE lead_id IN (${placeholders}) GROUP BY lead_id`,ids),
+      getPool().execute<RowDataPacket[]>(`SELECT user_id userId,COUNT(*) activityCount,SUM(next_followup IS NOT NULL) followupCount FROM activities WHERE lead_id IN (${placeholders}) GROUP BY user_id`,ids)
+    ]);
+    firstActivities=new Map(firstRows.map((row)=>[Number(row.leadId),dateIso(row.firstAt)!]));
+    activityCounts=new Map(countRows.map((row)=>[Number(row.userId),{activityCount:Number(row.activityCount),followupCount:Number(row.followupCount)}]));
+  }
+  const users = (await getMeta()).users.filter((u) => ["AE","LEAD_AE"].includes(u.role));
+  return {
+    total: leads.length,
+    contacted: leads.filter((l) => l.statusSlug !== "baru" && l.statusSlug !== "tidak-valid").length,
+    meeting: leads.filter((l) => ["meeting-dijadwalkan","penawaran-dikirim","negosiasi","deal"].includes(l.statusSlug)).length,
+    deals: deal.length,
+    lost: leads.filter((l) => l.statusSlug === "lost").length,
+    overdue: leads.filter((l) => l.nextFollowup && new Date(l.nextFollowup).getTime() < now && !["deal","lost","tidak-valid"].includes(l.statusSlug)).length,
+    uncontacted: leads.filter((l) => l.statusSlug === "baru").length,
+    conversion: leads.length ? deal.length / leads.length * 100 : 0,
+    dealValue: deal.reduce((sum,l) => sum + (l.dealValue || l.potentialValue || 0),0),
+    funnel: funnelStatuses.map((s) => ({ name: s.name, count: leads.filter((l) => l.statusId === s.id).length, color: s.color })),
+    bySource: Array.from(new Set(leads.map((l) => l.source))).map((name) => ({ name, count: leads.filter((l) => l.source === name).length })).sort((a,b) => b.count-a.count),
+    byBrand: Array.from(new Set(leads.map((l) => l.brandId))).map((id) => { const found = leads.find((l) => l.brandId === id)!; return { name: found.brandName, color: found.brandColor, logoUrl:found.brandLogoUrl, count: leads.filter((l) => l.brandId === id).length, deals: leads.filter((l) => l.brandId === id && l.statusSlug === "deal").length }; }),
+    aePerformance: users.map((u) => { const owned = leads.filter((l) => l.assignedTo === u.id); const response = owned.flatMap((lead) => { const first=firstActivities.get(lead.id); return first?[Math.max(0,(new Date(first).getTime()-new Date(lead.enteredAt).getTime())/60000)]:[]; }); const counts=activityCounts.get(u.id)||{activityCount:0,followupCount:0}; return { id:u.id,name:u.name,leads:owned.length,deals:owned.filter((l) => l.statusSlug === "deal").length,value:owned.filter((l) => l.statusSlug === "deal").reduce((s,l) => s+(l.dealValue||0),0),responseMinutes:response.length?Math.round(response.reduce((s,n)=>s+n,0)/response.length):null,...counts }; }),
+    recentLeads: leads.slice(0,5),
+    dueLeads: leads.filter((l) => l.nextFollowup && !["deal","lost","tidak-valid"].includes(l.statusSlug)).sort((a,b) => a.nextFollowup!.localeCompare(b.nextFollowup!)).slice(0,6)
+  };
+}
+
+export async function getCampaignMetrics(user: User, filters: LeadFilters = {}): Promise<CampaignMetric[]> {
+  const leads = await listLeads(user,{...filters,limit:2000},true);
+  const meta = await getMeta();
+  if (isDemoMode()) return meta.campaigns.map((campaign) => { const owned=leads.filter((l)=>l.campaignId===campaign.id); const deals=owned.filter((l)=>l.statusSlug==="deal").length; const costs=getDemoStore().campaignCosts.filter((cost)=>cost.campaignId===campaign.id&&(!filters.from||cost.date>=filters.from)&&(!filters.to||cost.date<=filters.to)); const cost=costs.length?costs.reduce((sum,item)=>sum+item.amount,0):null; return {id:campaign.id,name:campaign.name,source:campaign.source,leads:owned.length,deals,cost,cpl:cost!=null&&owned.length?cost/owned.length:null,costPerDeal:cost!=null&&deals?cost/deals:null}; });
+  const where=["1=1"],params:string[]=[];
+  if(filters.from){where.push("cc.period_end>=?");params.push(filters.from)} if(filters.to){where.push("cc.period_start<=?");params.push(filters.to)}
+  const [rows]=await getPool().execute<RowDataPacket[]>(`SELECT cp.id,COALESCE(SUM(cc.amount),0) cost,COUNT(cc.id) entries FROM campaigns cp LEFT JOIN campaign_costs cc ON cc.campaign_id=cp.id AND ${where.join(" AND ")} GROUP BY cp.id`,params);
+  const costMap=new Map(rows.map(r=>[Number(r.id),{cost:Number(r.cost),entries:Number(r.entries)}]));
+  return meta.campaigns.map((campaign)=>{const owned=leads.filter(l=>l.campaignId===campaign.id);const deals=owned.filter(l=>l.statusSlug==="deal").length;const costData=costMap.get(campaign.id);const cost=costData?.entries?costData.cost:null;return{id:campaign.id,name:campaign.name,source:campaign.source,leads:owned.length,deals,cost,cpl:cost!=null&&owned.length?cost/owned.length:null,costPerDeal:cost!=null&&deals?cost/deals:null};});
+}
+
+export async function getTeamOverview(user: User, filters: LeadFilters = {}): Promise<{ members: TeamMemberProgress[]; leads: Lead[] }> {
+  if (!["ADMIN","LEAD_AE"].includes(user.role)) throw new Error("Tidak diizinkan melihat tim AE");
+  const [meta, visibleLeads]=await Promise.all([getMeta(),listLeads(user,{...filters,limit:2000})]);
+  const teamUsers=user.role==="ADMIN"
+    ? meta.users.filter((member)=>member.active&&["AE","LEAD_AE"].includes(member.role))
+    : meta.users.filter((member)=>member.active&&(member.id===user.id||member.managerId===user.id));
+  const allowedIds=new Set(teamUsers.map((member)=>member.id));
+  const leads=visibleLeads.filter((lead)=>lead.assignedTo!=null&&allowedIds.has(lead.assignedTo));
+  const now=Date.now();
+  const members=teamUsers.map((member)=>{
+    const owned=leads.filter((lead)=>lead.assignedTo===member.id);
+    const deals=owned.filter((lead)=>lead.statusSlug==="deal").length;
+    return {id:member.id,name:member.name,role:member.role,total:owned.length,contacted:owned.filter((lead)=>!["baru","tidak-valid"].includes(lead.statusSlug)).length,interested:owned.filter((lead)=>["tertarik","meeting-dijadwalkan","penawaran-dikirim","negosiasi","deal"].includes(lead.statusSlug)).length,meetings:owned.filter((lead)=>["meeting-dijadwalkan","penawaran-dikirim","negosiasi","deal"].includes(lead.statusSlug)).length,deals,overdue:owned.filter((lead)=>lead.nextFollowup&&new Date(lead.nextFollowup).getTime()<now&&!["deal","lost","tidak-valid"].includes(lead.statusSlug)).length,conversion:owned.length?deals/owned.length*100:0};
+  });
+  return {members,leads};
+}
+
+export async function saveSettings(input: Partial<AppSettings>, actor: User) {
+  if (actor.role !== "ADMIN") throw new Error("Hanya admin yang dapat mengubah pengaturan");
+  const allowed = ["companyName","siteName","teamName","autoAssign","timezone","logoUrl"] as const;
+  if (isDemoMode()) { Object.assign(getDemoStore().settings, input); return getDemoStore().settings; }
+  for (const key of allowed) if (input[key] !== undefined) await getPool().execute("INSERT INTO settings (setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)", [key,String(input[key])]);
+  return getSettings();
+}
+
+export async function createAdminResource(resource: string, input: Record<string, unknown>, actor: User) {
+  if (actor.role !== "ADMIN") throw new Error("Hanya admin yang dapat mengelola data master");
+  if (isDemoMode()) {
+    const store = getDemoStore();
+    if (resource === "brand") { const item: Brand = { id:store.ids.brand++,name:String(input.name),color:String(input.color||"#1D6F64"),active:true,logoUrl:String(input.logoUrl||"") }; store.brands.push(item); return item; }
+    if (resource === "status") { const item: PipelineStatus = { id:store.ids.status++,name:String(input.name),slug:String(input.slug),color:String(input.color||"#64748B"),position:store.statuses.length+1,active:true }; store.statuses.push(item); return item; }
+    if (resource === "campaign") { const item: Campaign = { id:store.ids.campaign++,name:String(input.name),source:String(input.source),active:true }; store.campaigns.push(item); return item; }
+    if (resource === "user") { const managerId=input.managerId?Number(input.managerId):null; const manager=store.users.find((member)=>member.id===managerId); const item = { id:store.ids.user++,name:String(input.name),email:String(input.email),role:String(input.role) as Role,active:true,managerId,managerName:manager?.name||"",passwordHash:await bcrypt.hash(String(input.password),10) }; store.users.push(item); return cleanUser(item); }
+    if (resource === "cost") { const campaign=store.campaigns.find((item)=>item.id===Number(input.campaignId)); if(!campaign)throw new Error("Kampanye tidak ditemukan"); const date=String(input.date||input.periodStart); const existing=store.campaignCosts.find((item)=>item.campaignId===campaign.id&&item.date===date); if(existing){existing.amount=Number(input.amount);existing.notes=String(input.notes||"");return existing;} const item:DailyCampaignCost={id:store.ids.cost++,campaignId:campaign.id,campaignName:campaign.name,source:campaign.source,date,amount:Number(input.amount),notes:String(input.notes||""),createdByName:actor.name};store.campaignCosts.unshift(item);return item; }
+    throw new Error("Resource tidak dikenali");
+  }
+  if (resource === "brand") { const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO brands (name,color,logo_url) VALUES (?,?,?)", [String(input.name),String(input.color||"#1D6F64"),String(input.logoUrl||"")||null]); return { id:r.insertId,...input }; }
+  if (resource === "status") { const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO pipeline_statuses (name,slug,color,position) SELECT ?,?,?,COALESCE(MAX(position),0)+1 FROM pipeline_statuses", [String(input.name),String(input.slug),String(input.color||"#64748B")]); return { id:r.insertId,...input }; }
+  if (resource === "campaign") { const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO campaigns (name,source) VALUES (?,?)", [String(input.name),String(input.source)]); return { id:r.insertId,...input }; }
+  if (resource === "user") { const hash = await bcrypt.hash(String(input.password),12); const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO users (name,email,password_hash,role,manager_id) VALUES (?,?,?,?,?)", [String(input.name),String(input.email),hash,String(input.role),input.managerId?Number(input.managerId):null]); return { id:r.insertId,name:input.name,email:input.email,role:input.role,managerId:input.managerId?Number(input.managerId):null,active:true }; }
+  if (resource === "cost") { const date=String(input.date||input.periodStart); const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO campaign_costs (campaign_id,period_start,period_end,amount,notes,created_by) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE amount=VALUES(amount),notes=VALUES(notes),created_by=VALUES(created_by)", [Number(input.campaignId),date,date,Number(input.amount),String(input.notes||"")||null,actor.id]); return { id:r.insertId,...input,date }; }
+  throw new Error("Resource tidak dikenali");
+}
+
+export async function updateAdminResource(resource: string, id: number, changes: Record<string, unknown>, actor: User) {
+  if (actor.role !== "ADMIN") throw new Error("Hanya admin yang dapat mengelola data master");
+  const allowed: Record<string,string[]> = { brand:["name","color","active","logoUrl"],status:["name","color","active"],campaign:["name","source","active"],user:["name","role","active","managerId"] };
+  if (!allowed[resource]) throw new Error("Resource tidak dikenali");
+  const filtered=Object.fromEntries(Object.entries(changes).filter(([key])=>allowed[resource].includes(key)));
+  if (!Object.keys(filtered).length) throw new Error("Tidak ada perubahan yang valid");
+  if (isDemoMode()) {
+    const store=getDemoStore();
+    const collection=resource==="brand"?store.brands:resource==="status"?store.statuses:resource==="campaign"?store.campaigns:store.users;
+    const item=collection.find((entry)=>entry.id===id) as unknown as Record<string,unknown> | undefined;
+    if(!item)throw new Error("Data tidak ditemukan");Object.assign(item,filtered);if(resource==="user"&&"managerId" in filtered){const manager=store.users.find((member)=>member.id===Number(filtered.managerId));item.managerName=manager?.name||"";}if(resource==="brand"){for(const lead of store.leads.filter((entry)=>entry.brandId===id)){lead.brandName=String(item.name);lead.brandColor=String(item.color);lead.brandLogoUrl=String(item.logoUrl||"");}}return item;
+  }
+  const tables:Record<string,string>={brand:"brands",status:"pipeline_statuses",campaign:"campaigns",user:"users"};
+  const columns:Record<string,string>={name:"name",color:"color",active:"active",source:"source",role:"role",managerId:"manager_id",logoUrl:"logo_url"};
+  const keys=Object.keys(filtered);
+  const values:Array<string|number|boolean|null>=keys.map((key)=>key==="active"?Boolean(filtered[key]):key==="managerId"?(filtered[key]?Number(filtered[key]):null):String(filtered[key]));
+  await getPool().execute(`UPDATE ${tables[resource]} SET ${keys.map((key)=>`${columns[key]}=?`).join(",")} WHERE id=?`,[...values,id]);
+  return {id,...filtered};
+}
+
+export async function getDailyCampaignCosts(user: User, filters: { month?: string; campaign?: string } = {}): Promise<DailyCampaignCost[]> {
+  if (user.role !== "ADMIN") throw new Error("Hanya admin yang dapat melihat biaya iklan harian");
+  if (isDemoMode()) {
+    return getDemoStore().campaignCosts.filter((item)=>(!filters.month||item.date.startsWith(filters.month))&&(!filters.campaign||String(item.campaignId)===filters.campaign)).sort((a,b)=>b.date.localeCompare(a.date));
+  }
+  const where=["1=1"],params:Array<string|number>=[];
+  if(filters.month){where.push("DATE_FORMAT(cc.period_start,'%Y-%m')=?");params.push(filters.month);}
+  if(filters.campaign){where.push("cc.campaign_id=?");params.push(filters.campaign);}
+  const [rows]=await getPool().execute<RowDataPacket[]>(`SELECT cc.id,cc.campaign_id campaignId,cp.name campaignName,cp.source,DATE_FORMAT(cc.period_start,'%Y-%m-%d') date,cc.amount,COALESCE(cc.notes,'') notes,COALESCE(u.name,'—') createdByName FROM campaign_costs cc JOIN campaigns cp ON cp.id=cc.campaign_id LEFT JOIN users u ON u.id=cc.created_by WHERE ${where.join(" AND ")} ORDER BY cc.period_start DESC,cc.id DESC`,params);
+  return rows.map((row)=>({...row,id:Number(row.id),campaignId:Number(row.campaignId),amount:Number(row.amount)})) as DailyCampaignCost[];
+}
+
+export async function deleteCampaignCost(id: number, actor: User) {
+  if (actor.role !== "ADMIN") throw new Error("Hanya admin yang dapat menghapus biaya iklan");
+  if (isDemoMode()) {
+    const store=getDemoStore();const index=store.campaignCosts.findIndex((item)=>item.id===id);if(index<0)throw new Error("Data biaya tidak ditemukan");store.campaignCosts.splice(index,1);return;
+  }
+  await getPool().execute("DELETE FROM campaign_costs WHERE id=?",[id]);
+}

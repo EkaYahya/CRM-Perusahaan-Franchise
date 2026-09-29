@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.env*
+!.env.example
+!.env.local.example
+!.env.production.example
+coverage/
+npm-debug.log*
+*.tsbuildinfo
+.artifacts/
+public/uploads/*
+!public/uploads/.gitkeep
+release/
+backups/
+/*.sql
