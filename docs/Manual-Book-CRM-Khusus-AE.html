@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual Book CRM Khusus Account Executive</title>
+  <style>
+    :root { --brand:#116a63; --dark:#0d4440; --mint:#eaf5f3; --ink:#10262c; --muted:#607377; --line:#d9e3e1; --orange:#ed9144; --danger:#b93636; }
+    * { box-sizing:border-box; }
+    html { background:#dfe9e7; }
+    body { margin:0; color:var(--ink); background:white; font-family:"Segoe UI",Arial,sans-serif; font-size:10pt; line-height:1.48; }
+    @page { size:A4; margin:13mm 15mm 14mm; }
+    h1,h2,h3,h4,p { margin-top:0; }
+    h1 { font-size:37pt; line-height:1.08; letter-spacing:-.8px; }
+    h2 { margin-bottom:5mm; color:var(--dark); font-size:19pt; line-height:1.2; }
+    h3 { margin:5mm 0 2mm; color:var(--brand); font-size:13pt; }
+    h4 { margin:2mm 0 1mm; font-size:10.5pt; }
+    p { margin-bottom:3mm; }
+    ul,ol { margin:2mm 0 4mm; padding-left:6mm; }
+    li { margin:1.2mm 0; }
+    code { padding:1px 5px; border-radius:4px; background:#edf3f2; font-family:Consolas,monospace; font-size:8.5pt; }
+    .page { min-height:267mm; position:relative; padding-bottom:10mm; page-break-after:always; break-after:page; }
+    .page:last-child { page-break-after:auto; break-after:auto; }
+    .cover { height:270mm; margin:-13mm -15mm -14mm; padding:25mm 21mm; overflow:hidden; color:white; background:linear-gradient(145deg,var(--dark),#0f5b55 68%,#157d73); }
+    .cover:after { content:""; position:absolute; right:-68mm; bottom:-48mm; width:158mm; height:158mm; border:1px solid rgba(255,255,255,.13); border-radius:50%; box-shadow:0 0 0 22mm rgba(255,255,255,.04),0 0 0 45mm rgba(255,255,255,.025); }
+    .brand { display:flex; align-items:center; gap:4mm; }
+    .brand-mark { width:17mm; height:17mm; display:grid; place-items:center; border-radius:5mm; background:var(--orange); font-size:15pt; font-weight:900; }
+    .brand strong { display:block; font-size:14pt; line-height:1.15; }
+    .brand span { color:#bfe6e0; font-size:9pt; }
+    .cover-main { margin-top:41mm; max-width:150mm; }
+    .cover h1 { margin-bottom:7mm; }
+    .cover .lead { max-width:130mm; color:#d6f0ec; font-size:15pt; line-height:1.5; }
+    .cover-meta { position:absolute; left:21mm; bottom:23mm; display:flex; gap:5mm; }
+    .chip { padding:2.5mm 4mm; border:1px solid rgba(255,255,255,.22); border-radius:99px; color:#d6f0ec; font-size:9pt; }
+    .eyebrow { margin-bottom:2mm; color:var(--brand); text-transform:uppercase; letter-spacing:1.7px; font-size:8pt; font-weight:800; }
+    .cover .eyebrow { color:#8be0d3; }
+    .section-head { display:flex; align-items:flex-start; gap:5mm; margin-bottom:5mm; padding-bottom:4mm; border-bottom:1px solid var(--line); }
+    .section-no { min-width:13mm; height:13mm; display:grid; place-items:center; border-radius:4mm; color:white; background:var(--brand); font-size:14pt; font-weight:800; }
+    .section-head h2 { margin:0; }
+    .section-head p { margin:1mm 0 0; color:var(--muted); }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:4mm; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:3mm; }
+    .card { padding:4mm; border:1px solid var(--line); border-radius:4mm; break-inside:avoid; }
+    .card h3 { margin-top:0; }
+    .callout { margin:4mm 0; padding:4mm 5mm; border-left:4px solid var(--brand); border-radius:0 3mm 3mm 0; background:var(--mint); }
+    .callout.warn { border-color:var(--orange); background:#fff6eb; }
+    .callout.danger { border-color:var(--danger); background:#fff2f2; }
+    .callout strong { display:block; margin-bottom:1mm; }
+    .steps { counter-reset:step; list-style:none; padding:0; }
+    .steps li { counter-increment:step; position:relative; min-height:11mm; margin:0 0 2mm; padding:1.5mm 3mm 2mm 13mm; border-bottom:1px solid #e8eeee; }
+    .steps li:before { content:counter(step); position:absolute; left:0; top:1.3mm; width:9mm; height:9mm; display:grid; place-items:center; border-radius:50%; color:white; background:var(--brand); font-weight:800; }
+    .checklist,.avoid { list-style:none; padding:0; }
+    .checklist li,.avoid li { position:relative; padding-left:7mm; }
+    .checklist li:before { content:"✓"; position:absolute; left:0; color:var(--brand); font-weight:900; }
+    .avoid li:before { content:"×"; position:absolute; left:0; color:var(--danger); font-weight:900; }
+    .screenshot { margin:4mm 0; padding:2mm; border:1px solid var(--line); border-radius:4mm; background:#f3f7f6; break-inside:avoid; }
+    .screenshot img { display:block; width:100%; max-height:110mm; object-fit:contain; border-radius:2.5mm; }
+    .screenshot figcaption { padding:2mm 1mm 0; color:var(--muted); text-align:center; font-size:8pt; }
+    .phone-shot { width:60mm; margin-left:auto; margin-right:auto; }
+    .phone-shot img { max-height:112mm; }
+    .compact-shot { width:46mm; }
+    .compact-shot img { max-height:84mm; }
+    table { width:100%; margin:3mm 0 5mm; border-collapse:collapse; font-size:9pt; break-inside:avoid; }
+    th { color:white; background:var(--dark); text-align:left; }
+    th,td { padding:2.6mm 2.8mm; border:1px solid var(--line); vertical-align:top; }
+    tbody tr:nth-child(even) { background:#f5f8f7; }
+    .flow { display:flex; align-items:stretch; gap:2mm; margin:5mm 0; }
+    .flow > div { flex:1; padding:3mm 2mm; border-radius:3mm; color:var(--dark); background:var(--mint); text-align:center; font-size:8.4pt; font-weight:700; }
+    .flow .arrow { flex:0; padding:3mm 0; color:var(--orange); background:none; font-size:14pt; }
+    .sop { display:grid; grid-template-columns:28mm 1fr; margin-bottom:2mm; border:1px solid var(--line); border-radius:4mm; overflow:hidden; break-inside:avoid; }
+    .sop .time { padding:3mm; color:white; background:var(--brand); font-weight:800; }
+    .sop .task { padding:3mm 4mm; }
+    .mini { color:var(--muted); font-size:8.5pt; }
+    .kbd { display:inline-block; padding:.5mm 2mm; border:1px solid #c9d5d3; border-bottom-width:2px; border-radius:2mm; background:white; font-size:8pt; font-weight:700; }
+    .footer { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; padding-top:2mm; border-top:1px solid var(--line); color:#718185; font-size:7.7pt; }
+    @media screen { body { width:210mm; margin:12mm auto; padding:13mm 15mm 14mm; box-shadow:0 8px 40px rgba(15,59,55,.18); } .cover { margin:-13mm -15mm -14mm; } }
+  </style>
+</head>
+<body>
+  <section class="page cover">
+    <div class="brand"><div class="brand-mark">SM</div><div><strong>CRM Lead Kemitraan</strong><span>PT Sukses Makmur Intertama</span></div></div>
+    <div class="cover-main"><div class="eyebrow">Panduan operasional</div><h1>Manual Book<br>Khusus AE</h1><p class="lead">Panduan kerja Account Executive untuk mengelola lead, mencatat komunikasi, menjadwalkan follow-up, dan menjaga pipeline tetap akurat.</p></div>
+    <div class="cover-meta"><span class="chip">Account Executive</span><span class="chip">Versi 1.0</span><span class="chip">September 2026</span></div>
+  </section>
+
+  <section class="page">
+    <div class="eyebrow">Mulai di sini</div><h2>Tanggung jawab AE di CRM</h2>
+    <p>CRM adalah catatan kerja resmi untuk seluruh lead yang menjadi tanggung jawab AE. Semua komunikasi yang dilakukan melalui WhatsApp, telepon, atau meeting harus diringkas kembali di CRM.</p>
+    <div class="flow"><div>Cek lead</div><div class="arrow">›</div><div>Hubungi</div><div class="arrow">›</div><div>Catat hasil</div><div class="arrow">›</div><div>Jadwalkan FU</div><div class="arrow">›</div><div>Update status</div></div>
+    <h3>Yang dapat dilakukan AE</h3>
+    <div class="grid-2">
+      <div class="card"><h4>Melihat lead sendiri</h4><p class="mini">Dashboard, Daftar Lead, dan Pipeline hanya menampilkan lead yang ditugaskan kepada akun AE.</p></div>
+      <div class="card"><h4>Memasukkan lead pribadi</h4><p class="mini">Lead yang dibuat AE otomatis menjadi tanggung jawab AE tersebut.</p></div>
+      <div class="card"><h4>Memperbarui progres</h4><p class="mini">Ubah status, nilai potensi/deal, alasan lost, dan jadwal follow-up.</p></div>
+      <div class="card"><h4>Mencatat aktivitas</h4><p class="mini">Simpan hasil WhatsApp, telepon, meeting, penawaran, atau catatan lain.</p></div>
+    </div>
+    <h3>Batas akses AE</h3>
+    <ul class="avoid"><li>Tidak dapat melihat lead milik AE lain.</li><li>Tidak dapat memindahkan penanggung jawab lead.</li><li>Tidak dapat mengubah data master, pengguna, biaya iklan, atau laporan manajemen.</li><li>Tidak dapat mengoreksi nama/nomor/brand secara langsung; minta bantuan Admin jika salah input.</li></ul>
+    <div class="callout"><strong>Alamat CRM</strong><code>https://crm.suksesmakmurintertama.co.id</code></div>
+    <div class="footer"><span>Manual Book Khusus AE</span><span>CRM Lead Kemitraan</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">1</div><div><h2>Login dan navigasi</h2><p>Masuk menggunakan akun AE yang diberikan Admin.</p></div></div>
+    <ol class="steps"><li>Buka alamat CRM melalui Chrome, Edge, atau browser modern.</li><li>Masukkan <b>email</b> dan <b>kata sandi</b> akun AE.</li><li>Tekan <b>Masuk</b>. Setelah berhasil, Anda diarahkan ke Dashboard.</li></ol>
+    <div class="callout danger"><strong>Jangan berbagi password</strong>Jika lupa password, minta Admin menggantinya. Jangan mengirim password lama melalui grup umum.</div>
+    <h3>Menu AE</h3>
+    <table><thead><tr><th>Menu</th><th>Fungsi</th></tr></thead><tbody><tr><td><b>Dashboard</b></td><td>Melihat ringkasan lead dan prioritas hari ini.</td></tr><tr><td><b>Daftar Lead</b></td><td>Mencari dan membuka lead yang menjadi tanggung jawab Anda.</td></tr><tr><td><b>Pipeline</b></td><td>Melihat posisi lead berdasarkan tahap penjualan.</td></tr></tbody></table>
+    <h3>Tampilan mobile</h3>
+    <div class="grid-2"><div><ul><li><b>Beranda</b> — Dashboard.</li><li><b>Lead</b> — Daftar Lead.</li><li><b>Tambah</b> — input lead baru.</li><li><b>Pipeline</b> — posisi lead.</li><li><b>Menu</b> — informasi akun dan logout.</li></ul><p>Untuk keluar, tekan <b>Menu → Keluar dari akun</b>.</p></div><figure class="screenshot phone-shot compact-shot"><img src="../.artifacts/manual-ae/ae-mobile-menu.png" alt="Menu mobile AE"><figcaption>Menu mobile akun AE.</figcaption></figure></div>
+    <div class="footer"><span>1 · Login dan navigasi</span><span>Manual AE</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">2</div><div><h2>Dashboard AE</h2><p>Mulai pekerjaan dari lead yang paling membutuhkan tindakan.</p></div></div>
+    <figure class="screenshot"><img src="../.artifacts/manual-ae/ae-dashboard.png" alt="Dashboard AE"><figcaption>Dashboard hanya menghitung lead dalam ruang lingkup akun AE.</figcaption></figure>
+    <h3>Urutan pengecekan</h3>
+    <ol class="steps"><li>Lihat tanda merah <b>follow-up terlambat</b>. Selesaikan atau jadwalkan ulang secepatnya.</li><li>Periksa <b>Belum Dihubungi</b>. Lead baru harus mendapat respons awal.</li><li>Lihat funnel untuk mengetahui lead yang tertahan pada satu tahap.</li><li>Gunakan filter tanggal, brand, atau sumber jika diperlukan.</li></ol>
+    <div class="callout warn"><strong>Angka bergantung pada pencatatan</strong>Jika percakapan tidak dicatat dan status tidak diperbarui, Dashboard akan terlihat seolah-olah tidak ada progres.</div>
+    <div class="footer"><span>2 · Dashboard AE</span><span>Manual AE</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">3</div><div><h2>Daftar Lead Saya</h2><p>Mencari, memfilter, dan membuka lead.</p></div></div>
+    <figure class="screenshot"><img src="../.artifacts/manual-ae/ae-leads.png" alt="Daftar Lead Saya"><figcaption>Daftar Lead menampilkan brand, status, nilai potensi, dan jadwal follow-up.</figcaption></figure>
+    <h3>Cara mencari lead</h3>
+    <ol class="steps"><li>Ketik nama, nomor WhatsApp, atau kota pada kolom pencarian.</li><li>Gunakan filter brand, sumber, atau status untuk mempersempit hasil.</li><li>Tekan <b>Terapkan</b>.</li><li>Tekan ikon di sisi kanan baris untuk membuka detail.</li></ol>
+    <p>Tombol <b>CSV</b> dapat digunakan untuk mengunduh data lead Anda sesuai filter yang sedang aktif.</p>
+    <div class="callout"><strong>Warna tanggal follow-up</strong>Tanggal berwarna merah berarti jadwal sudah terlewati dan memerlukan tindakan.</div>
+    <div class="footer"><span>3 · Daftar Lead Saya</span><span>Manual AE</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">4</div><div><h2>Menambahkan lead pribadi</h2><p>Gunakan untuk lead pribadi atau lead DM yang belum dimasukkan Admin.</p></div></div>
+    <div class="grid-2"><div><ol class="steps"><li>Tekan <b>Tambah Lead</b> atau tombol <b>Tambah</b> pada mobile.</li><li>Isi <b>Nama</b>, <b>WhatsApp</b>, <b>Brand</b>, dan <b>Sumber</b>.</li><li>Lengkapi kota, paket, budget, lokasi, kebutuhan, kampanye, dan nilai potensi jika tersedia.</li><li>Tekan <b>Simpan lead</b>.</li></ol><div class="callout"><strong>Otomatis menjadi lead Anda</strong>Lead yang dibuat dari akun AE otomatis ditugaskan kepada AE tersebut. Anda tidak perlu memilih penanggung jawab.</div></div><figure class="screenshot phone-shot"><img src="../.artifacts/manual-ae/ae-add-lead-mobile.png" alt="Form tambah lead AE"><figcaption>Form tambah lead pada mobile.</figcaption></figure></div>
+    <h3>Aturan nomor WhatsApp</h3>
+    <ul class="checklist"><li>Nomor <code>08...</code> otomatis diubah ke format Indonesia <code>62...</code>.</li><li>Sistem memeriksa duplikat berdasarkan WhatsApp dan brand.</li><li>Jika muncul pesan duplikat, cari data lama dan lanjutkan pencatatan dari sana.</li></ul>
+    <div class="footer"><span>4 · Menambahkan lead pribadi</span><span>Manual AE</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">5</div><div><h2>Mengelola detail lead</h2><p>Hubungi lead dan perbarui progres dari halaman detail.</p></div></div>
+    <figure class="screenshot"><img src="../.artifacts/manual-ae/ae-lead-detail.png" alt="Detail lead AE"><figcaption>Detail lead berisi informasi, riwayat interaksi, sumber, status, dan jadwal.</figcaption></figure>
+    <h3>Setelah menghubungi lead</h3>
+    <ol class="steps"><li>Tekan <b>Buka WhatsApp</b> dan lakukan komunikasi.</li><li>Kembali ke CRM. Pilih status terbaru yang benar.</li><li>Isi <b>Follow-up berikutnya</b>, nilai potensi, atau nilai deal.</li><li>Jika status Lost/Tidak Valid, tulis alasan yang jelas.</li><li>Tekan <b>Simpan perubahan</b>.</li></ol>
+    <div class="callout warn"><strong>WhatsApp tidak tercatat otomatis</strong>Membuka WhatsApp tidak otomatis menyimpan percakapan. Hasilnya tetap harus dicatat pada bagian Aktivitas.</div>
+    <div class="footer"><span>5 · Mengelola detail lead</span><span>Manual AE</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">6</div><div><h2>Mencatat aktivitas dan follow-up</h2><p>Setiap komunikasi harus memiliki hasil dan langkah berikutnya.</p></div></div>
+    <h3>Cara mencatat</h3>
+    <ol class="steps"><li>Pada detail lead, buka bagian <b>Catat aktivitas</b>.</li><li>Pilih jenis: WhatsApp, Telepon, Meeting, Penawaran, atau Catatan.</li><li>Isi waktu komunikasi bila diperlukan.</li><li>Tulis hasil percakapan pada kolom catatan.</li><li>Isi jadwal follow-up baru, lalu tekan <b>Simpan aktivitas</b>.</li></ol>
+    <h3>Contoh catatan yang baik</h3>
+    <table><thead><tr><th>Situasi</th><th>Contoh</th></tr></thead><tbody><tr><td>Meminta proposal</td><td>“Tertarik Paket Basic. Proposal dikirim sore ini, follow-up Jumat.”</td></tr><tr><td>Belum merespons</td><td>“WA pertama belum dibalas. Coba telepon besok pukul 10.00.”</td></tr><tr><td>Meeting selesai</td><td>“Meeting selesai. Meminta revisi perhitungan ROI sebelum keputusan.”</td></tr><tr><td>Deal</td><td>“Setuju Paket Premium, nilai deal Rp250 juta. Dokumen diproses.”</td></tr><tr><td>Lost</td><td>“Tidak lanjut karena budget belum tersedia tahun ini.”</td></tr></tbody></table>
+    <div class="grid-2"><div class="callout"><strong>Catatan harus menjawab</strong>Apa yang dibahas? Apa respons calon mitra? Apa langkah selanjutnya? Kapan dihubungi lagi?</div><div class="callout danger"><strong>Hindari catatan kosong</strong>Catatan seperti “sudah WA”, “follow-up”, atau “belum” tidak cukup untuk membantu tim memahami progres.</div></div>
+    <div class="footer"><span>6 · Aktivitas dan follow-up</span><span>Manual AE</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">7</div><div><h2>Pipeline AE</h2><p>Melihat posisi seluruh lead Anda dari Baru sampai hasil akhir.</p></div></div>
+    <figure class="screenshot"><img src="../.artifacts/manual-ae/ae-pipeline.png" alt="Pipeline AE"><figcaption>Pipeline AE hanya menampilkan lead yang menjadi tanggung jawab akun tersebut.</figcaption></figure>
+    <ul class="checklist"><li>Gunakan filter brand untuk fokus pada lini tertentu.</li><li>Kartu menampilkan nama, brand, nilai potensi, dan jadwal follow-up.</li><li>Tekan kartu untuk membuka detail lead.</li><li>Geser board horizontal untuk melihat tahap selanjutnya.</li></ul>
+    <div class="callout warn"><strong>Pipeline bukan drag-and-drop</strong>Untuk memindahkan tahap, buka detail lead dan ubah pilihan <b>Status</b>. Perubahan tersebut akan masuk ke riwayat.</div>
+    <h3>Urutan status</h3>
+    <p>Baru → Sudah Dihubungi → Tertarik → Meeting Dijadwalkan → Penawaran Dikirim → Negosiasi → Deal / Lost / Tidak Valid.</p>
+    <div class="footer"><span>7 · Pipeline AE</span><span>Manual AE</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">8</div><div><h2>SOP harian AE</h2><p>Kebiasaan kerja singkat agar tidak ada lead yang terlewat.</p></div></div>
+    <div class="sop"><div class="time">Awal hari</div><div class="task"><b>Dashboard:</b> cek follow-up terlambat dan lead belum dihubungi.</div></div>
+    <div class="sop"><div class="time">Prioritas 1</div><div class="task">Hubungi lead baru secepat mungkin dan catat hasil respons pertama.</div></div>
+    <div class="sop"><div class="time">Prioritas 2</div><div class="task">Selesaikan follow-up yang jatuh tempo hari ini.</div></div>
+    <div class="sop"><div class="time">Setelah kontak</div><div class="task">Update status, aktivitas, nilai potensi/deal, dan jadwal berikutnya.</div></div>
+    <div class="sop"><div class="time">Akhir hari</div><div class="task">Pastikan tidak ada percakapan hari ini yang belum dicatat.</div></div>
+    <h3>Checklist sebelum menutup CRM</h3>
+    <ul class="checklist"><li>Semua lead baru hari ini sudah dicoba dihubungi.</li><li>Semua percakapan hari ini sudah memiliki catatan.</li><li>Lead aktif memiliki jadwal atau langkah berikutnya yang jelas.</li><li>Status sesuai dengan kondisi terakhir.</li><li>Deal sudah memiliki nilai deal; Lost memiliki alasan.</li></ul>
+    <h3>Standar kualitas data</h3>
+    <div class="grid-3"><div class="card"><h4>Jelas</h4><p class="mini">Catatan dapat dipahami orang lain tanpa bertanya ulang.</p></div><div class="card"><h4>Terkini</h4><p class="mini">Update dilakukan segera setelah komunikasi.</p></div><div class="card"><h4>Dapat ditindaklanjuti</h4><p class="mini">Ada langkah dan waktu berikutnya.</p></div></div>
+    <div class="footer"><span>8 · SOP harian AE</span><span>Manual AE</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">9</div><div><h2>Kendala umum AE</h2><p>Langkah awal sebelum meminta bantuan Admin.</p></div></div>
+    <table><thead><tr><th>Kendala</th><th>Solusi</th></tr></thead><tbody>
+      <tr><td>Tidak bisa login</td><td>Periksa email, password, dan Caps Lock. Minta Admin memastikan akun aktif.</td></tr>
+      <tr><td>Lead tidak terlihat</td><td>Hapus filter. Jika tetap tidak ada, minta Admin memeriksa penanggung jawab lead.</td></tr>
+      <tr><td>Tidak dapat mengubah data kontak</td><td>AE hanya mengubah progres. Kirim koreksi nama, nomor, atau brand kepada Admin.</td></tr>
+      <tr><td>Lead dianggap duplikat</td><td>Cari nomor pada Daftar Lead dan lanjutkan dari data yang sudah ada.</td></tr>
+      <tr><td>Follow-up tetap merah</td><td>Simpan jadwal baru dengan waktu mendatang setelah melakukan tindakan.</td></tr>
+      <tr><td>Tampilan belum berubah</td><td>Tekan <span class="kbd">Ctrl</span> + <span class="kbd">F5</span>, atau tutup dan buka kembali browser.</td></tr>
+    </tbody></table>
+    <h3>Saat meminta bantuan, kirimkan</h3>
+    <ul class="checklist"><li>Nama akun.</li><li>Nama lead yang bermasalah.</li><li>Menu/halaman saat masalah terjadi.</li><li>Screenshot pesan error.</li><li>Waktu kejadian dan langkah terakhir.</li></ul>
+    <div class="callout danger"><strong>Jangan mengirim password</strong>Admin tidak membutuhkan password lama Anda untuk memeriksa masalah.</div>
+    <h3>Kontak bantuan</h3>
+    <table><tbody><tr><td style="width:35%"><b>Lead AE</b></td><td>............................................................</td></tr><tr><td><b>Admin CRM</b></td><td>............................................................</td></tr></tbody></table>
+    <div class="footer"><span>9 · Kendala umum</span><span>Versi 1.0 · September 2026</span></div>
+  </section>
+</body>
+</html>
