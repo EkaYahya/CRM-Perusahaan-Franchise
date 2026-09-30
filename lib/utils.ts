@@ -1,6 +1,15 @@
 export const SOURCES = ["Google Ads", "Meta Ads", "Website", "Organik", "Referral", "Manual"];
 export const ACTIVITY_TYPES = ["WhatsApp", "Telepon", "Meeting", "Penawaran", "Catatan"];
 
+export function rupiahInputDigits(value: unknown) {
+  return String(value ?? "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+}
+
+export function formatRupiahInput(value: unknown) {
+  const digits = rupiahInputDigits(value);
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
 export function normalizePhone(value: string) {
   let phone = value.replace(/\D/g, "");
   if (phone.startsWith("0")) phone = `62${phone.slice(1)}`;

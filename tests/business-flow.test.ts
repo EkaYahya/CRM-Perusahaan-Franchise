@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { User } from "@/lib/types";
 import { addActivity, authenticateUser, createAdminResource, createLead, deleteAdminUser, deleteCampaignCost, getDailyCampaignCosts, getLeadDetail, getMeta, getTeamOverview, updateAdminResource, updateLead } from "@/lib/data";
 import { getDemoStore } from "@/lib/demo-store";
-import { normalizePhone } from "@/lib/utils";
+import { formatRupiahInput, normalizePhone, rupiahInputDigits } from "@/lib/utils";
 
 const admin: User = { id: 1, name: "Admin DM", email: "admin@demo.id", role: "ADMIN", active: true };
 const ae: User = { id: 2, name: "Alya Putri", email: "ae@demo.id", role: "AE", active: true, managerId: 3 };
@@ -15,6 +15,13 @@ describe("alur lead utama", () => {
   it("menormalisasi nomor Indonesia", () => {
     expect(normalizePhone("0812-3456-7890")).toBe("6281234567890");
     expect(normalizePhone("+62 812 3456 7890")).toBe("6281234567890");
+  });
+
+  it("memformat angka Rupiah saat diketik tanpa mengubah nilai mentah", () => {
+    expect(formatRupiahInput("1000000")).toBe("1.000.000");
+    expect(formatRupiahInput("Rp 12.500.000")).toBe("12.500.000");
+    expect(rupiahInputDigits("1.000.000")).toBe("1000000");
+    expect(formatRupiahInput(0)).toBe("0");
   });
 
   it("membuat lead dan menolak duplikat kontak+brand", async () => {

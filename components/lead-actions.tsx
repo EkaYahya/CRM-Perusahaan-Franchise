@@ -4,6 +4,7 @@ import { LoaderCircle, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { Lead, MetaData } from "@/lib/types";
 import { ACTIVITY_TYPES } from "@/lib/utils";
+import { CurrencyInput } from "@/components/currency-input";
 
 export function LeadActions({ lead, meta, canAssign, readOnly }: { lead: Lead; meta: MetaData; canAssign: boolean; readOnly: boolean }) {
   const router=useRouter(); const [loading,setLoading]=useState(false); const [message,setMessage]=useState("");
@@ -16,7 +17,7 @@ export function LeadActions({ lead, meta, canAssign, readOnly }: { lead: Lead; m
       {canAssign&&<div className="field span-2"><label>AE penanggung jawab</label><select className={!lead.assignedTo?"assignment-select":""} name="assignedTo" defaultValue={lead.assignedTo||""}><option value="">Belum dibagikan</option>{meta.users.filter(u=>u.active&&["AE","LEAD_AE"].includes(u.role)).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select><span className="field-help">Admin dapat membagikan atau memindahkan lead ke AE lain kapan saja.</span></div>}
       <div className="field span-2"><label>Status</label><select name="statusId" defaultValue={lead.statusId}>{meta.statuses.filter(s=>s.active).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
       <div className="field span-2"><label>Follow-up berikutnya</label><input className="input" name="nextFollowup" type="datetime-local" defaultValue={lead.nextFollowup?lead.nextFollowup.slice(0,16):""}/></div>
-      <div className="field"><label>Nilai potensi</label><input className="input" name="potentialValue" type="number" min="0" defaultValue={lead.potentialValue||""}/></div><div className="field"><label>Nilai deal</label><input className="input" name="dealValue" type="number" min="0" defaultValue={lead.dealValue||""}/></div>
+      <div className="field"><label>Nilai potensi</label><CurrencyInput name="potentialValue" defaultValue={lead.potentialValue}/></div><div className="field"><label>Nilai deal</label><CurrencyInput name="dealValue" defaultValue={lead.dealValue}/></div>
       <div className="field span-2"><label>Alasan lost / tidak valid</label><textarea name="lostReason" defaultValue={lead.lostReason} style={{minHeight:70}}/></div>
       <button className="btn btn-primary span-2" disabled={loading}>{loading?<LoaderCircle size={16}/>:<Save size={16}/>} {canAssign&&!lead.assignedTo?"Bagikan & simpan":"Simpan perubahan"}</button>
     </form>

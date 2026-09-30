@@ -5,6 +5,7 @@ import { LoaderCircle, Pencil, Save, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { Lead, MetaData } from "@/lib/types";
 import { SOURCES } from "@/lib/utils";
+import { CurrencyInput } from "@/components/currency-input";
 
 export function EditLeadModal({lead,meta}:{lead:Lead;meta:MetaData}){
   const router=useRouter();
@@ -25,7 +26,7 @@ export function EditLeadModal({lead,meta}:{lead:Lead;meta:MetaData}){
     <div className="field"><label>Kota</label><input className="input" name="city" defaultValue={lead.city}/></div>
     <div className="field"><label>Brand *</label><select name="brandId" defaultValue={lead.brandId}>{meta.brands.filter(brand=>brand.active||brand.id===lead.brandId).map(brand=><option value={brand.id} key={brand.id}>{brand.name}</option>)}</select></div>
     <div className="field"><label>Paket diminati</label><input className="input" name="packageInterest" defaultValue={lead.packageInterest}/></div>
-    <div className="field"><label>Perkiraan budget</label><input className="input" name="budget" type="number" min="0" defaultValue={lead.budget||""}/></div>
+    <div className="field"><label>Perkiraan budget</label><CurrencyInput name="budget" defaultValue={lead.budget}/></div>
     <div className="field span-2"><label>Rencana lokasi usaha</label><input className="input" name="businessLocation" defaultValue={lead.businessLocation}/></div>
     <div className="field span-2"><label>Catatan kebutuhan</label><textarea name="needs" defaultValue={lead.needs}/></div>
     <div className="section-label">Sumber dan atribusi</div>
