@@ -72,13 +72,13 @@ export async function getSettings(): Promise<AppSettings> {
 export async function getMeta(): Promise<MetaData> {
   if (isDemoMode()) {
     const store = getDemoStore();
-    return { brands: [...store.brands], statuses: [...store.statuses], users: store.users.map(cleanUser), campaigns: [...store.campaigns], settings: { ...store.settings } };
+    return { brands: [...store.brands], statuses: [...store.statuses], users: store.users.filter((user) => !user.email.startsWith("deleted-") || !user.email.endsWith("@deleted.local")).map(cleanUser), campaigns: [...store.campaigns], settings: { ...store.settings } };
   }
   const pool = getPool();
   const [[brandRows], [statusRows], [userRows], [campaignRows], settings] = await Promise.all([
     pool.query<RowDataPacket[]>("SELECT id,name,color,COALESCE(logo_url,'') logoUrl,active FROM brands ORDER BY active DESC,name"),
     pool.query<RowDataPacket[]>("SELECT id,name,slug,color,position,active FROM pipeline_statuses ORDER BY position"),
-    pool.query<RowDataPacket[]>("SELECT u.id,u.name,u.email,u.role,u.active,u.manager_id managerId,COALESCE(m.name,'') managerName FROM users u LEFT JOIN users m ON m.id=u.manager_id ORDER BY u.active DESC,u.name"),
+    pool.query<RowDataPacket[]>("SELECT u.id,u.name,u.email,u.role,u.active,u.manager_id managerId,COALESCE(m.name,'') managerName FROM users u LEFT JOIN users m ON m.id=u.manager_id WHERE u.email NOT LIKE 'deleted-%@deleted.local' ORDER BY u.active DESC,u.name"),
     pool.query<RowDataPacket[]>("SELECT id,name,source,active FROM campaigns ORDER BY active DESC,name"),
     getSettings()
   ]);
@@ -402,36 +402,134 @@ export async function createAdminResource(resource: string, input: Record<string
     if (resource === "brand") { const item: Brand = { id:store.ids.brand++,name:String(input.name),color:String(input.color||"#1D6F64"),active:true,logoUrl:String(input.logoUrl||"") }; store.brands.push(item); return item; }
     if (resource === "status") { const item: PipelineStatus = { id:store.ids.status++,name:String(input.name),slug:String(input.slug),color:String(input.color||"#64748B"),position:store.statuses.length+1,active:true }; store.statuses.push(item); return item; }
     if (resource === "campaign") { const item: Campaign = { id:store.ids.campaign++,name:String(input.name),source:String(input.source),active:true }; store.campaigns.push(item); return item; }
-    if (resource === "user") { const managerId=input.managerId?Number(input.managerId):null; const manager=store.users.find((member)=>member.id===managerId); const item = { id:store.ids.user++,name:String(input.name),email:String(input.email),role:String(input.role) as Role,active:true,managerId,managerName:manager?.name||"",passwordHash:await bcrypt.hash(String(input.password),10) }; store.users.push(item); return cleanUser(item); }
+    if (resource === "user") {
+      const userInput=validateUserInput(input,true);
+      if(store.users.some((member)=>member.email.toLowerCase()===userInput.email))throw new Error("Email sudah digunakan akun lain");
+      const manager=store.users.find((member)=>member.id===userInput.managerId);
+      const item = { id:store.ids.user++,name:userInput.name,email:userInput.email,role:userInput.role,active:true,managerId:userInput.managerId,managerName:manager?.name||"",passwordHash:await bcrypt.hash(userInput.password!,10) };
+      store.users.push(item); return cleanUser(item);
+    }
     if (resource === "cost") { const campaign=store.campaigns.find((item)=>item.id===Number(input.campaignId)); if(!campaign)throw new Error("Kampanye tidak ditemukan"); const date=String(input.date||input.periodStart); const existing=store.campaignCosts.find((item)=>item.campaignId===campaign.id&&item.date===date); if(existing){existing.amount=Number(input.amount);existing.notes=String(input.notes||"");return existing;} const item:DailyCampaignCost={id:store.ids.cost++,campaignId:campaign.id,campaignName:campaign.name,source:campaign.source,date,amount:Number(input.amount),notes:String(input.notes||""),createdByName:actor.name};store.campaignCosts.unshift(item);return item; }
     throw new Error("Resource tidak dikenali");
   }
   if (resource === "brand") { const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO brands (name,color,logo_url) VALUES (?,?,?)", [String(input.name),String(input.color||"#1D6F64"),String(input.logoUrl||"")||null]); return { id:r.insertId,...input }; }
   if (resource === "status") { const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO pipeline_statuses (name,slug,color,position) SELECT ?,?,?,COALESCE(MAX(position),0)+1 FROM pipeline_statuses", [String(input.name),String(input.slug),String(input.color||"#64748B")]); return { id:r.insertId,...input }; }
   if (resource === "campaign") { const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO campaigns (name,source) VALUES (?,?)", [String(input.name),String(input.source)]); return { id:r.insertId,...input }; }
-  if (resource === "user") { const hash = await bcrypt.hash(String(input.password),12); const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO users (name,email,password_hash,role,manager_id) VALUES (?,?,?,?,?)", [String(input.name),String(input.email),hash,String(input.role),input.managerId?Number(input.managerId):null]); return { id:r.insertId,name:input.name,email:input.email,role:input.role,managerId:input.managerId?Number(input.managerId):null,active:true }; }
+  if (resource === "user") {
+    const userInput=validateUserInput(input,true);
+    const hash = await bcrypt.hash(userInput.password!,12);
+    try {
+      const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO users (name,email,password_hash,role,manager_id) VALUES (?,?,?,?,?)", [userInput.name,userInput.email,hash,userInput.role,userInput.managerId]);
+      return { id:r.insertId,name:userInput.name,email:userInput.email,role:userInput.role,managerId:userInput.managerId,active:true };
+    } catch(error) {
+      if(isDuplicateEntry(error))throw new Error("Email sudah digunakan akun lain");
+      throw error;
+    }
+  }
   if (resource === "cost") { const date=String(input.date||input.periodStart); const [r] = await getPool().execute<ResultSetHeader>("INSERT INTO campaign_costs (campaign_id,period_start,period_end,amount,notes,created_by) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE amount=VALUES(amount),notes=VALUES(notes),created_by=VALUES(created_by)", [Number(input.campaignId),date,date,Number(input.amount),String(input.notes||"")||null,actor.id]); return { id:r.insertId,...input,date }; }
   throw new Error("Resource tidak dikenali");
 }
 
 export async function updateAdminResource(resource: string, id: number, changes: Record<string, unknown>, actor: User) {
   if (actor.role !== "ADMIN") throw new Error("Hanya admin yang dapat mengelola data master");
-  const allowed: Record<string,string[]> = { brand:["name","color","active","logoUrl"],status:["name","color","active"],campaign:["name","source","active"],user:["name","role","active","managerId"] };
+  const allowed: Record<string,string[]> = { brand:["name","color","active","logoUrl"],status:["name","color","active"],campaign:["name","source","active"],user:["name","email","password","role","active","managerId"] };
   if (!allowed[resource]) throw new Error("Resource tidak dikenali");
-  const filtered=Object.fromEntries(Object.entries(changes).filter(([key])=>allowed[resource].includes(key)));
+  let filtered=Object.fromEntries(Object.entries(changes).filter(([key])=>allowed[resource].includes(key)));
   if (!Object.keys(filtered).length) throw new Error("Tidak ada perubahan yang valid");
+  if(resource==="user"){
+    if(!Number.isInteger(id)||id<1)throw new Error("Akun tidak valid");
+    if(id===actor.id&&filtered.active===false)throw new Error("Akun yang sedang digunakan tidak dapat dinonaktifkan");
+    if(id===actor.id&&filtered.role&&filtered.role!=="ADMIN")throw new Error("Peran akun admin yang sedang digunakan tidak dapat diubah");
+    filtered=validateUserChanges(filtered);
+  }
   if (isDemoMode()) {
     const store=getDemoStore();
     const collection=resource==="brand"?store.brands:resource==="status"?store.statuses:resource==="campaign"?store.campaigns:store.users;
     const item=collection.find((entry)=>entry.id===id) as unknown as Record<string,unknown> | undefined;
-    if(!item)throw new Error("Data tidak ditemukan");Object.assign(item,filtered);if(resource==="user"&&"managerId" in filtered){const manager=store.users.find((member)=>member.id===Number(filtered.managerId));item.managerName=manager?.name||"";}if(resource==="brand"){for(const lead of store.leads.filter((entry)=>entry.brandId===id)){lead.brandName=String(item.name);lead.brandColor=String(item.color);lead.brandLogoUrl=String(item.logoUrl||"");}}return item;
+    if(!item)throw new Error("Data tidak ditemukan");
+    if(resource==="user"){
+      if(filtered.email&&store.users.some((member)=>member.id!==id&&member.email.toLowerCase()===String(filtered.email).toLowerCase()))throw new Error("Email sudah digunakan akun lain");
+      if(filtered.password){item.passwordHash=await bcrypt.hash(String(filtered.password),10);delete filtered.password;}
+    }
+    Object.assign(item,filtered);if(resource==="user"&&"managerId" in filtered){const manager=store.users.find((member)=>member.id===Number(filtered.managerId));item.managerName=manager?.name||"";}if(resource==="brand"){for(const lead of store.leads.filter((entry)=>entry.brandId===id)){lead.brandName=String(item.name);lead.brandColor=String(item.color);lead.brandLogoUrl=String(item.logoUrl||"");}}return item;
   }
   const tables:Record<string,string>={brand:"brands",status:"pipeline_statuses",campaign:"campaigns",user:"users"};
-  const columns:Record<string,string>={name:"name",color:"color",active:"active",source:"source",role:"role",managerId:"manager_id",logoUrl:"logo_url"};
+  const columns:Record<string,string>={name:"name",email:"email",password:"password_hash",color:"color",active:"active",source:"source",role:"role",managerId:"manager_id",logoUrl:"logo_url"};
   const keys=Object.keys(filtered);
-  const values:Array<string|number|boolean|null>=keys.map((key)=>key==="active"?Boolean(filtered[key]):key==="managerId"?(filtered[key]?Number(filtered[key]):null):String(filtered[key]));
-  await getPool().execute(`UPDATE ${tables[resource]} SET ${keys.map((key)=>`${columns[key]}=?`).join(",")} WHERE id=?`,[...values,id]);
+  const values:Array<string|number|boolean|null>=[];
+  for(const key of keys){
+    if(key==="password")values.push(await bcrypt.hash(String(filtered[key]),12));
+    else if(key==="active")values.push(Boolean(filtered[key]));
+    else if(key==="managerId")values.push(filtered[key]?Number(filtered[key]):null);
+    else values.push(String(filtered[key]));
+  }
+  try {
+    const [result]=await getPool().execute<ResultSetHeader>(`UPDATE ${tables[resource]} SET ${keys.map((key)=>`${columns[key]}=?`).join(",")} WHERE id=?`,[...values,id]);
+    if(!result.affectedRows)throw new Error("Data tidak ditemukan");
+  } catch(error) {
+    if(isDuplicateEntry(error))throw new Error("Email sudah digunakan akun lain");
+    throw error;
+  }
   return {id,...filtered};
+}
+
+const USER_ROLES: Role[]=["ADMIN","AE","MANAGEMENT","LEAD_AE"];
+
+function isDuplicateEntry(error: unknown) {
+  return typeof error==="object"&&error!==null&&"code" in error&&(error as {code?:string}).code==="ER_DUP_ENTRY";
+}
+
+function validateUserInput(input: Record<string, unknown>, passwordRequired: boolean) {
+  const name=String(input.name||"").trim();
+  const email=String(input.email||"").trim().toLowerCase();
+  const role=String(input.role||"") as Role;
+  const password=String(input.password||"");
+  if(name.length<2)throw new Error("Nama minimal 2 karakter");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error("Format email tidak valid");
+  if(!USER_ROLES.includes(role))throw new Error("Peran akun tidak valid");
+  if((passwordRequired||password)&&password.length<8)throw new Error("Kata sandi minimal 8 karakter");
+  const managerId=role==="AE"&&input.managerId?Number(input.managerId):null;
+  if(managerId!==null&&(!Number.isInteger(managerId)||managerId<1))throw new Error("Lead AE tidak valid");
+  return {name,email,role,password:password||undefined,managerId};
+}
+
+function validateUserChanges(changes: Record<string, unknown>) {
+  const result:Record<string,unknown>={...changes};
+  if("name" in result){const name=String(result.name||"").trim();if(name.length<2)throw new Error("Nama minimal 2 karakter");result.name=name;}
+  if("email" in result){const email=String(result.email||"").trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error("Format email tidak valid");result.email=email;}
+  if("role" in result){const role=String(result.role) as Role;if(!USER_ROLES.includes(role))throw new Error("Peran akun tidak valid");result.role=role;if(role!=="AE")result.managerId=null;}
+  if("password" in result){const password=String(result.password||"");if(!password)delete result.password;else if(password.length<8)throw new Error("Kata sandi minimal 8 karakter");else result.password=password;}
+  if("managerId" in result){const managerId=result.managerId?Number(result.managerId):null;if(managerId!==null&&(!Number.isInteger(managerId)||managerId<1))throw new Error("Lead AE tidak valid");result.managerId=managerId;}
+  if("active" in result)result.active=Boolean(result.active);
+  return result;
+}
+
+export async function deleteAdminUser(id: number, actor: User) {
+  if(actor.role!=="ADMIN")throw new Error("Hanya admin yang dapat menghapus akun");
+  if(!Number.isInteger(id)||id<1)throw new Error("Akun tidak valid");
+  if(id===actor.id)throw new Error("Akun yang sedang digunakan tidak dapat dihapus");
+  const deletedEmail=`deleted-${id}-${Date.now()}@deleted.local`;
+  if(isDemoMode()){
+    const store=getDemoStore();
+    const target=store.users.find((member)=>member.id===id&&!member.email.startsWith("deleted-"));
+    if(!target)throw new Error("Akun tidak ditemukan");
+    target.email=deletedEmail;target.active=false;target.managerId=null;target.managerName="";
+    for(const member of store.users.filter((member)=>member.managerId===id)){member.managerId=null;member.managerName="";}
+    for(const lead of store.leads.filter((lead)=>lead.assignedTo===id)){lead.assignedTo=null;lead.assignedName="Belum dibagikan";}
+    for(const [token,session] of store.sessions)if(session.userId===id)store.sessions.delete(token);
+    return {id,deleted:true};
+  }
+  const connection=await getPool().getConnection();
+  try{
+    await connection.beginTransaction();
+    const [result]=await connection.execute<ResultSetHeader>("UPDATE users SET email=?,active=FALSE,manager_id=NULL WHERE id=? AND email NOT LIKE 'deleted-%@deleted.local'",[deletedEmail,id]);
+    if(!result.affectedRows)throw new Error("Akun tidak ditemukan");
+    await connection.execute("UPDATE users SET manager_id=NULL WHERE manager_id=?",[id]);
+    await connection.execute("UPDATE leads SET assigned_to=NULL WHERE assigned_to=?",[id]);
+    await connection.execute("DELETE FROM sessions WHERE user_id=?",[id]);
+    await connection.commit();
+    return {id,deleted:true};
+  }catch(error){await connection.rollback();throw error;}finally{connection.release();}
 }
 
 export async function getDailyCampaignCosts(user: User, filters: { month?: string; campaign?: string } = {}): Promise<DailyCampaignCost[]> {

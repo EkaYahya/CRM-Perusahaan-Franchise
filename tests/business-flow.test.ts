@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { User } from "@/lib/types";
-import { addActivity, createAdminResource, createLead, deleteCampaignCost, getDailyCampaignCosts, getLeadDetail, getTeamOverview, updateLead } from "@/lib/data";
+import { addActivity, authenticateUser, createAdminResource, createLead, deleteAdminUser, deleteCampaignCost, getDailyCampaignCosts, getLeadDetail, getMeta, getTeamOverview, updateAdminResource, updateLead } from "@/lib/data";
 import { getDemoStore } from "@/lib/demo-store";
 import { normalizePhone } from "@/lib/utils";
 
@@ -81,5 +81,20 @@ describe("alur lead utama", () => {
     const costs=await getDailyCampaignCosts(admin);
     expect(Array.isArray(costs)).toBe(true);
     expect(getDemoStore().ids.cost).toBeGreaterThan(0);
+  });
+
+  it("admin dapat mengedit password dan menghapus akun tanpa menghapus riwayat CRM", async () => {
+    const created=await createAdminResource("user",{name:"Akun Uji",email:"akun-uji@demo.id",role:"AE",password:"PasswordLama1"},admin) as User;
+    await updateAdminResource("user",created.id,{name:"Akun Uji Edit",email:"akun-edit@demo.id",password:"PasswordBaru1",role:"AE",managerId:3},admin);
+    expect(await authenticateUser("akun-uji@demo.id","PasswordLama1")).toBeNull();
+    expect((await authenticateUser("akun-edit@demo.id","PasswordBaru1"))?.name).toBe("Akun Uji Edit");
+    await deleteAdminUser(created.id,admin);
+    expect((await getMeta()).users.some((member)=>member.id===created.id)).toBe(false);
+    expect(await authenticateUser("akun-edit@demo.id","PasswordBaru1")).toBeNull();
+  });
+
+  it("menolak admin menghapus atau menonaktifkan akunnya sendiri", async () => {
+    await expect(deleteAdminUser(admin.id,admin)).rejects.toThrow("sedang digunakan");
+    await expect(updateAdminResource("user",admin.id,{active:false},admin)).rejects.toThrow("sedang digunakan");
   });
 });
