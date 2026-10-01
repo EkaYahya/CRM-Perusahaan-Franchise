@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { User } from "@/lib/types";
-import { addActivity, authenticateUser, createAdminResource, createLead, deleteAdminUser, deleteCampaignCost, getDailyCampaignCosts, getLeadDetail, getMeta, getTeamOverview, updateAdminResource, updateLead } from "@/lib/data";
+import { addActivity, authenticateUser, createAdminResource, createChatTemplate, createLead, deleteAdminUser, deleteCampaignCost, deleteChatTemplate, getChatTemplates, getDailyCampaignCosts, getDashboard, getLeadDetail, getMeta, getTeamOverview, listLeads, saveLeadReport, updateAdminResource, updateLead } from "@/lib/data";
 import { getDemoStore } from "@/lib/demo-store";
 import { formatRupiahInput, normalizePhone, rupiahInputDigits } from "@/lib/utils";
 
@@ -43,6 +43,39 @@ describe("alur lead utama", () => {
     expect(detail?.history.at(0)?.toStatus).toBe("Deal");
   });
 
+  it("membedakan lead belum dihubungi dan follow-up jatuh tempo dari aktivitas", async () => {
+    const untouched=await createLead({name:"Belum Disentuh",whatsapp:"081288877703",brandId:1,source:"Manual",assignedTo:2},admin);
+    const due=await createLead({name:"Wajib FU",whatsapp:"081288877704",brandId:1,source:"Manual",assignedTo:2,nextFollowup:"2025-01-02T10:00:00.000Z"},admin);
+    await addActivity(due.lead.id,{type:"WhatsApp",note:"Sudah disapa",occurredAt:"2025-01-01T09:00:00.000Z",nextFollowup:"2025-01-02T10:00:00.000Z"},admin);
+    const uncontacted=await listLeads(admin,{attention:"uncontacted"});
+    const followupDue=await listLeads(admin,{attention:"followup-due"});
+    const dashboard=await getDashboard(admin);
+    expect(uncontacted.some((lead)=>lead.id===untouched.lead.id)).toBe(true);
+    expect(uncontacted.some((lead)=>lead.id===due.lead.id)).toBe(false);
+    expect(followupDue.some((lead)=>lead.id===due.lead.id)).toBe(true);
+    expect(dashboard.followupDue).toBeGreaterThan(0);
+  });
+
+  it("menyimpan status, aktivitas, dan jadwal follow-up sebagai satu laporan", async () => {
+    const created=await createLead({name:"Laporan Harian",whatsapp:"081288877705",brandId:2,source:"Manual",assignedTo:2},admin);
+    await expect(saveLeadReport(created.lead.id,{statusId:2,type:"WhatsApp",note:"Sudah merespons",occurredAt:"2030-01-01T09:00:00.000Z",nextFollowup:null},admin)).rejects.toThrow("wajib diisi");
+    await saveLeadReport(created.lead.id,{statusId:2,type:"WhatsApp",note:"Meminta proposal",occurredAt:"2030-01-01T09:00:00.000Z",nextFollowup:"2030-01-02T09:00:00.000Z",potentialValue:50_000_000},admin);
+    const detail=await getLeadDetail(created.lead.id,admin);
+    expect(detail?.lead.statusId).toBe(2);
+    expect(detail?.lead.nextFollowup).toBe("2030-01-02T09:00:00.000Z");
+    expect(detail?.activities.at(0)?.note).toBe("Meminta proposal");
+  });
+
+  it("menyediakan template WhatsApp bawaan dan template pribadi", async () => {
+    const defaults=await getChatTemplates(ae);
+    expect(defaults.some((template)=>template.category==="Greeting"&&template.builtIn)).toBe(true);
+    const custom=await createChatTemplate({name:"FU Khusus",category:"Follow Up",body:"Halo {nama}, boleh kami bantu?"},ae);
+    expect((await getChatTemplates(ae)).some((template)=>template.id===custom.id)).toBe(true);
+    expect((await getChatTemplates(leadAe)).some((template)=>template.id===custom.id)).toBe(false);
+    await deleteChatTemplate(custom.id,ae);
+    expect((await getChatTemplates(ae)).some((template)=>template.id===custom.id)).toBe(false);
+  });
+
   it("AE dan Lead AE dapat memasukkan lead pribadi", async () => {
     const aeLead=await createLead({name:"Lead Pribadi AE",whatsapp:"081288877701",brandId:2,source:"Referral",assignedTo:3},ae);
     const leaderLead=await createLead({name:"Lead Pribadi Leader",whatsapp:"081288877702",brandId:3,source:"Manual",assignedTo:2},leadAe);
@@ -56,6 +89,7 @@ describe("alur lead utama", () => {
     const team=await getTeamOverview(leadAe);
     expect(team.members.some((member)=>member.id===ae.id)).toBe(true);
     expect(team.leads.some((lead)=>lead.id===leadId)).toBe(true);
+    expect((await getDashboard(leadAe)).total).toBe((await listLeads(leadAe,{limit:2000})).length);
   });
 
   it("Admin dapat membagikan lead kosong dan mengoreksi informasi lead", async () => {

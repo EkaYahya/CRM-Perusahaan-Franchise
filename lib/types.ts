@@ -65,6 +65,15 @@ export interface Activity {
   userName: string;
 }
 
+export interface ChatTemplate {
+  id: number;
+  userId: number | null;
+  name: string;
+  category: string;
+  body: string;
+  builtIn: boolean;
+}
+
 export interface HistoryItem {
   id: number;
   leadId: number;
@@ -98,6 +107,7 @@ export interface DashboardData {
   deals: number;
   lost: number;
   overdue: number;
+  followupDue: number;
   uncontacted: number;
   conversion: number;
   dealValue: number;

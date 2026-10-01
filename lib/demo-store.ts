@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import type { Activity, AppSettings, Brand, Campaign, DailyCampaignCost, HistoryItem, Lead, PipelineStatus, Role, User } from "@/lib/types";
+import type { Activity, AppSettings, Brand, Campaign, ChatTemplate, DailyCampaignCost, HistoryItem, Lead, PipelineStatus, Role, User } from "@/lib/types";
 
 export interface DemoUser extends User { passwordHash: string }
 interface DemoSession { userId: number; expiresAt: number }
@@ -13,9 +13,10 @@ export interface DemoStore {
   campaignCosts: DailyCampaignCost[];
   leads: Lead[];
   activities: Activity[];
+  chatTemplates: ChatTemplate[];
   history: HistoryItem[];
   sessions: Map<string, DemoSession>;
-  ids: { lead: number; activity: number; history: number; user: number; brand: number; status: number; campaign: number; cost: number };
+  ids: { lead: number; activity: number; history: number; user: number; brand: number; status: number; campaign: number; cost: number; template: number };
 }
 
 const iso = (days: number, hour = 9) => {
@@ -96,8 +97,9 @@ function createStore(): DemoStore {
       { id: 2, leadId: 2, type: "Telepon", note: "Tertarik area Bekasi, meeting daring disepakati.", occurredAt: iso(-1, 13), nextFollowup: iso(0, 10), userName: "Raka Pratama" },
       { id: 3, leadId: 4, type: "Penawaran", note: "Deal paket lengkap setelah revisi penawaran.", occurredAt: iso(-1, 15), nextFollowup: null, userName: "Raka Pratama" }
     ],
+    chatTemplates: [],
     history: leads.filter((l) => l.statusId !== 1).map((l, i) => ({ id: i + 1, leadId: l.id, fromStatus: "Baru", toStatus: l.statusName, changedAt: l.updatedAt, userName: l.assignedName })),
-    sessions: new Map(), ids: { lead: 9, activity: 4, history: 8, user: 5, brand: 5, status: 10, campaign: 3, cost: 3 }
+    sessions: new Map(), ids: { lead: 9, activity: 4, history: 8, user: 5, brand: 5, status: 10, campaign: 3, cost: 3, template: 1 }
   };
 }
 
@@ -107,6 +109,7 @@ function migrateDemoStore(store: DemoStore) {
   // Turbopack mempertahankan global state ketika hot reload. Lengkapi field yang
   // baru ditambahkan tanpa menghapus lead atau aktivitas demo yang sedang dipakai.
   if (!Array.isArray(store.campaignCosts)) store.campaignCosts = createStore().campaignCosts;
+  if (!Array.isArray(store.chatTemplates)) store.chatTemplates = [];
   if (typeof store.settings.logoUrl !== "string") store.settings.logoUrl = "";
   for (const brand of store.brands) {
     if (typeof brand.logoUrl !== "string") brand.logoUrl = "";
@@ -118,6 +121,9 @@ function migrateDemoStore(store: DemoStore) {
   }
   if (typeof store.ids.cost !== "number") {
     store.ids.cost = Math.max(0, ...store.campaignCosts.map((item) => item.id)) + 1;
+  }
+  if (typeof store.ids.template !== "number") {
+    store.ids.template = Math.max(0, ...store.chatTemplates.map((item) => item.id)) + 1;
   }
   return store;
 }

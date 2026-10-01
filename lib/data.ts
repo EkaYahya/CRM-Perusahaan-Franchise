@@ -3,17 +3,25 @@ import crypto from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { getPool, isDemoMode } from "@/lib/db";
 import { canSeeAll, getDemoStore } from "@/lib/demo-store";
-import type { Activity, AppSettings, Brand, Campaign, CampaignMetric, DailyCampaignCost, DashboardData, HistoryItem, Lead, LeadInput, MetaData, PipelineStatus, Role, TeamMemberProgress, User } from "@/lib/types";
+import type { Activity, AppSettings, Brand, Campaign, CampaignMetric, ChatTemplate, DailyCampaignCost, DashboardData, HistoryItem, Lead, LeadInput, MetaData, PipelineStatus, Role, TeamMemberProgress, User } from "@/lib/types";
 import { normalizePhone } from "@/lib/utils";
 
 export interface LeadFilters {
   q?: string; brand?: string; source?: string; status?: string; ae?: string;
-  from?: string; to?: string; limit?: number;
+  from?: string; to?: string; attention?: string; limit?: number;
 }
 
 const dateIso = (value: unknown) => value ? new Date(value as string).toISOString() : null;
 const bool = (value: unknown) => Boolean(Number(value));
 const cleanUser = (user: User & { passwordHash?: string }): User => ({ id: user.id, name: user.name, email: user.email, role: user.role, active: user.active, managerId: user.managerId ?? null, managerName: user.managerName || "" });
+const terminalStatuses = new Set(["deal","lost","tidak-valid"]);
+
+function jakartaDayBounds() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Jakarta", year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(new Date());
+  const value = Object.fromEntries(parts.map((part) => [part.type,part.value]));
+  const day = `${value.year}-${value.month}-${value.day}`;
+  return { start:new Date(`${day}T00:00:00+07:00`), end:new Date(`${day}T23:59:59.999+07:00`) };
+}
 
 export async function authenticateUser(email: string, password: string): Promise<User | null> {
   if (isDemoMode()) {
@@ -112,6 +120,8 @@ function demoCanAccessLead(lead: Lead, user: User, reportingScope = false) {
 
 function filterDemoLeads(leads: Lead[], user: User, f: LeadFilters, reportingScope = false) {
   const q = f.q?.toLowerCase();
+  const store=getDemoStore();
+  const {end}=jakartaDayBounds();
   return leads.filter((lead) => {
     if (!demoCanAccessLead(lead,user,reportingScope)) return false;
     if (q && !`${lead.name} ${lead.whatsapp} ${lead.city} ${lead.campaignName}`.toLowerCase().includes(q)) return false;
@@ -121,6 +131,10 @@ function filterDemoLeads(leads: Lead[], user: User, f: LeadFilters, reportingSco
     if (f.ae && String(lead.assignedTo) !== f.ae) return false;
     if (f.from && lead.enteredAt.slice(0, 10) < f.from) return false;
     if (f.to && lead.enteredAt.slice(0, 10) > f.to) return false;
+    if (f.attention === "uncontacted" && store.activities.some((activity)=>activity.leadId===lead.id)) return false;
+    if (f.attention === "followup-due" && (!lead.nextFollowup || new Date(lead.nextFollowup)>end || terminalStatuses.has(lead.statusSlug))) return false;
+    if (f.attention === "meeting" && !["meeting-dijadwalkan","penawaran-dikirim","negosiasi","deal"].includes(lead.statusSlug)) return false;
+    if (f.attention === "deal" && lead.statusSlug !== "deal") return false;
     return true;
   }).sort((a, b) => b.enteredAt.localeCompare(a.enteredAt)).slice(0, f.limit || 500);
 }
@@ -140,6 +154,10 @@ export async function listLeads(user: User, filters: LeadFilters = {}, reporting
   if (filters.ae) { where.push("l.assigned_to=?"); params.push(filters.ae); }
   if (filters.from) { where.push("DATE(l.entered_at)>=?"); params.push(filters.from); }
   if (filters.to) { where.push("DATE(l.entered_at)<=?"); params.push(filters.to); }
+  if (filters.attention === "uncontacted") where.push("NOT EXISTS (SELECT 1 FROM activities att WHERE att.lead_id=l.id)");
+  if (filters.attention === "followup-due") { where.push("l.next_followup IS NOT NULL AND l.next_followup<=? AND ps.slug NOT IN ('deal','lost','tidak-valid')"); params.push(jakartaDayBounds().end.toISOString()); }
+  if (filters.attention === "meeting") where.push("ps.slug IN ('meeting-dijadwalkan','penawaran-dikirim','negosiasi','deal')");
+  if (filters.attention === "deal") where.push("ps.slug='deal'");
   params.push(Math.min(filters.limit || 500, 2000));
   const [rows] = await getPool().execute<RowDataPacket[]>(`${leadSelect} WHERE ${where.join(" AND ")} ORDER BY l.entered_at DESC LIMIT ?`, params);
   return rows.map(mapLead);
@@ -308,9 +326,108 @@ export async function addActivity(leadId: number, input: { type: string; note: s
   return { id: result.insertId, leadId, type: input.type, note: input.note, occurredAt, nextFollowup: input.nextFollowup || null, userName: actor.name };
 }
 
+export interface LeadReportInput {
+  statusId: number;
+  assignedTo?: number | null;
+  potentialValue?: number | null;
+  dealValue?: number | null;
+  lostReason?: string;
+  type: string;
+  note: string;
+  occurredAt?: string;
+  nextFollowup?: string | null;
+}
+
+export async function saveLeadReport(leadId: number, input: LeadReportInput, actor: User) {
+  const detail=await getLeadDetail(leadId,actor);
+  if(!detail)throw new Error("Lead tidak ditemukan atau tidak dapat diakses");
+  if(actor.role==="LEAD_AE"&&detail.lead.assignedTo!==actor.id)throw new Error("Lead tim tersedia dalam mode pantau dan hanya dapat diperbarui oleh AE penanggung jawab");
+  const status=(await getMeta()).statuses.find((item)=>item.id===input.statusId&&item.active);
+  if(!status)throw new Error("Status lead tidak valid");
+  const occurredAt=input.occurredAt?new Date(input.occurredAt):new Date();
+  if(Number.isNaN(occurredAt.getTime()))throw new Error("Waktu aktivitas tidak valid");
+  const terminal=terminalStatuses.has(status.slug);
+  const nextFollowup=terminal?null:(input.nextFollowup?new Date(input.nextFollowup):null);
+  if(!terminal&&!nextFollowup)throw new Error("Jadwal follow-up berikutnya wajib diisi untuk lead yang masih aktif");
+  if(nextFollowup&&Number.isNaN(nextFollowup.getTime()))throw new Error("Jadwal follow-up tidak valid");
+  if(nextFollowup&&nextFollowup<=occurredAt)throw new Error("Jadwal follow-up harus setelah waktu aktivitas");
+  if(!input.note.trim())throw new Error("Hasil percakapan atau catatan wajib diisi");
+
+  if(isDemoMode()){
+    const store=getDemoStore();
+    const lead=store.leads.find((item)=>item.id===leadId)!;
+    if(input.statusId!==lead.statusId){
+      store.history.push({id:store.ids.history++,leadId,fromStatus:lead.statusName,toStatus:status.name,changedAt:new Date().toISOString(),userName:actor.name});
+      Object.assign(lead,{statusId:status.id,statusName:status.name,statusSlug:status.slug,statusColor:status.color});
+    }
+    if(actor.role==="ADMIN"&&input.assignedTo!==undefined){
+      const assignee=store.users.find((item)=>item.id===input.assignedTo);
+      lead.assignedTo=input.assignedTo||null;
+      lead.assignedName=assignee?.name||"Belum dibagikan";
+    }
+    lead.potentialValue=input.potentialValue??null;
+    lead.dealValue=input.dealValue??null;
+    lead.lostReason=input.lostReason||"";
+    lead.nextFollowup=nextFollowup?.toISOString()||null;
+    lead.updatedAt=new Date().toISOString();
+    store.activities.push({id:store.ids.activity++,leadId,type:input.type,note:input.note.trim(),occurredAt:occurredAt.toISOString(),nextFollowup:lead.nextFollowup,userName:actor.name});
+    return getLeadDetail(leadId,actor);
+  }
+
+  const connection=await getPool().getConnection();
+  try{
+    await connection.beginTransaction();
+    const assignedTo=actor.role==="ADMIN"&&input.assignedTo!==undefined?input.assignedTo:detail.lead.assignedTo;
+    await connection.execute("UPDATE leads SET status_id=?,assigned_to=?,potential_value=?,deal_value=?,lost_reason=?,next_followup=? WHERE id=?",[input.statusId,assignedTo,input.potentialValue??null,input.dealValue??null,input.lostReason||null,nextFollowup,leadId]);
+    if(input.statusId!==detail.lead.statusId)await connection.execute("INSERT INTO status_history (lead_id,from_status_id,to_status_id,changed_by) VALUES (?,?,?,?)",[leadId,detail.lead.statusId,input.statusId,actor.id]);
+    await connection.execute("INSERT INTO activities (lead_id,user_id,type,note,occurred_at,next_followup) VALUES (?,?,?,?,?,?)",[leadId,actor.id,input.type,input.note.trim(),occurredAt,nextFollowup]);
+    if(actor.role==="ADMIN"&&assignedTo)await connection.execute("UPDATE users SET last_assigned_at=NOW() WHERE id=?",[assignedTo]);
+    await connection.commit();
+  }catch(error){await connection.rollback();throw error;}finally{connection.release();}
+  return getLeadDetail(leadId,actor);
+}
+
+const builtInChatTemplates:ChatTemplate[]=[
+  {id:-1,userId:null,name:"Sapaan awal",category:"Greeting",body:"Halo {nama}, saya {ae} dari tim kemitraan {brand}. Terima kasih sudah menghubungi kami. Boleh saya bantu jelaskan informasi kemitraannya?",builtIn:true},
+  {id:-2,userId:null,name:"Follow-up informasi",category:"Follow Up",body:"Halo {nama}, saya {ae}. Saya ingin menindaklanjuti informasi kemitraan {brand} yang sebelumnya sudah kami sampaikan. Apakah ada yang ingin ditanyakan?",builtIn:true},
+  {id:-3,userId:null,name:"Informasi promosi",category:"Promosi",body:"Halo {nama}, ada informasi terbaru mengenai program kemitraan {brand} yang mungkin cocok untuk Anda. Apakah boleh saya kirimkan detailnya?",builtIn:true}
+];
+
+export async function getChatTemplates(actor:User):Promise<ChatTemplate[]>{
+  if(isDemoMode())return [...builtInChatTemplates,...getDemoStore().chatTemplates.filter((item)=>item.userId===actor.id).map((item)=>({...item}))];
+  const [rows]=await getPool().execute<RowDataPacket[]>("SELECT id,user_id userId,name,category,body FROM chat_templates WHERE user_id=? ORDER BY category,name",[actor.id]);
+  return [...builtInChatTemplates,...rows.map((row)=>({id:Number(row.id),userId:Number(row.userId),name:String(row.name),category:String(row.category),body:String(row.body),builtIn:false}))];
+}
+
+export async function createChatTemplate(input:{name:string;category:string;body:string},actor:User):Promise<ChatTemplate>{
+  const name=input.name.trim(),category=input.category.trim(),body=input.body.trim();
+  if(!name||!category||!body)throw new Error("Nama, kategori, dan isi template wajib diisi");
+  if(isDemoMode()){
+    const store=getDemoStore();
+    if(store.chatTemplates.some((item)=>item.userId===actor.id&&item.name.toLowerCase()===name.toLowerCase()))throw new Error("Nama template sudah digunakan");
+    const template={id:store.ids.template++,userId:actor.id,name,category,body,builtIn:false};
+    store.chatTemplates.push(template);
+    return template;
+  }
+  try{
+    const [result]=await getPool().execute<ResultSetHeader>("INSERT INTO chat_templates (user_id,name,category,body) VALUES (?,?,?,?)",[actor.id,name,category,body]);
+    return {id:result.insertId,userId:actor.id,name,category,body,builtIn:false};
+  }catch(error){if(error instanceof Error&&error.message.includes("Duplicate"))throw new Error("Nama template sudah digunakan");throw error;}
+}
+
+export async function deleteChatTemplate(id:number,actor:User){
+  if(isDemoMode()){
+    const store=getDemoStore(),index=store.chatTemplates.findIndex((item)=>item.id===id&&item.userId===actor.id);
+    if(index<0)throw new Error("Template tidak ditemukan");
+    store.chatTemplates.splice(index,1);return;
+  }
+  const [result]=await getPool().execute<ResultSetHeader>("DELETE FROM chat_templates WHERE id=? AND user_id=?",[id,actor.id]);
+  if(!result.affectedRows)throw new Error("Template tidak ditemukan");
+}
+
 export async function getDashboard(user: User, filters: LeadFilters = {}): Promise<DashboardData> {
-  const leads = await listLeads(user, { ...filters, limit: 2000 }, true);
-  const now = Date.now();
+  const leads = await listLeads(user, { ...filters, limit: 2000 });
+  const {start,end}=jakartaDayBounds();
   const deal = leads.filter((l) => l.statusSlug === "deal");
   const terminal = new Set(["lost","tidak-valid"]);
   const funnelStatuses = (await getMeta()).statuses.filter((s) => s.active && !terminal.has(s.slug));
@@ -346,8 +463,9 @@ export async function getDashboard(user: User, filters: LeadFilters = {}): Promi
     meeting: leads.filter((l) => ["meeting-dijadwalkan","penawaran-dikirim","negosiasi","deal"].includes(l.statusSlug)).length,
     deals: deal.length,
     lost: leads.filter((l) => l.statusSlug === "lost").length,
-    overdue: leads.filter((l) => l.nextFollowup && new Date(l.nextFollowup).getTime() < now && !["deal","lost","tidak-valid"].includes(l.statusSlug)).length,
-    uncontacted: leads.filter((l) => l.statusSlug === "baru").length,
+    overdue: leads.filter((l) => l.nextFollowup && new Date(l.nextFollowup) < start && !terminalStatuses.has(l.statusSlug)).length,
+    followupDue: leads.filter((l) => l.nextFollowup && new Date(l.nextFollowup) <= end && !terminalStatuses.has(l.statusSlug)).length,
+    uncontacted: leads.filter((l) => !firstActivities.has(l.id)).length,
     conversion: leads.length ? deal.length / leads.length * 100 : 0,
     dealValue: deal.reduce((sum,l) => sum + (l.dealValue || l.potentialValue || 0),0),
     funnel: funnelStatuses.map((s) => ({ name: s.name, count: leads.filter((l) => l.statusId === s.id).length, color: s.color })),
