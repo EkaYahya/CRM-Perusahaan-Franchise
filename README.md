@@ -145,6 +145,7 @@ Arsip upload dibuat di `DEPLOY-CPANEL-BARU/crm-smi-cpanel.tar.gz`. Lihat [pandua
 
 - [Manual Book khusus Account Executive](docs/Manual-Book-CRM-Khusus-AE-20261201.pdf)
 - [Manual Book CRM lengkap](docs/Manual-Book-CRM-Lead-Kemitraan-20260930.pdf)
+- [Portfolio presentation dan panduan posting](docs/portfolio/POSTING-GUIDE.md)
 
 ## Struktur penting
 
