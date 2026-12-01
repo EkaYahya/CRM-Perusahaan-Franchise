@@ -473,10 +473,10 @@ export async function getAuctionSummary(actor:User,availableLeads?:AuctionLead[]
 const auctionClaimRoles:Role[]=["ADMIN","AE","LEAD_AE"];
 
 export async function claimAuctionLead(leadId:number,actor:User){
-  if(!auctionClaimRoles.includes(actor.role))throw new Error("Akun ini hanya dapat memantau data lelang");
+  if(!auctionClaimRoles.includes(actor.role))throw new Error("Akun ini hanya dapat memantau obral data lama");
   if(isDemoMode()){
     const store=getDemoStore(),lead=store.leads.find((item)=>item.id===leadId);
-    if(!lead)throw new Error("Data lelang tidak ditemukan");
+    if(!lead)throw new Error("Data lama tidak ditemukan");
     const owner=store.users.find((user)=>user.id===lead.assignedTo),reasons=auctionReasons(lead,owner);
     if(!reasons.length)throw new Error("Data ini baru saja diambil pengguna lain");
     const freshStatus=store.statuses.find((status)=>status.slug==="baru");
@@ -491,7 +491,7 @@ export async function claimAuctionLead(leadId:number,actor:User){
   try{
     await connection.beginTransaction();
     const [rows]=await connection.execute<RowDataPacket[]>("SELECT l.id,l.assigned_to assignedTo,l.status_id statusId,ps.slug statusSlug,c.name,u.active assigneeActive FROM leads l JOIN contacts c ON c.id=l.contact_id JOIN pipeline_statuses ps ON ps.id=l.status_id LEFT JOIN users u ON u.id=l.assigned_to WHERE l.id=? FOR UPDATE",[leadId]);
-    const row=rows[0];if(!row)throw new Error("Data lelang tidak ditemukan");
+    const row=rows[0];if(!row)throw new Error("Data lama tidak ditemukan");
     const isLost=["lost","drop"].includes(String(row.statusSlug));
     const isInactive=row.assignedTo!=null&&!bool(row.assigneeActive)&&!["deal","tidak-valid"].includes(String(row.statusSlug));
     if(!isLost&&!isInactive)throw new Error("Data ini baru saja diambil pengguna lain");
@@ -715,7 +715,7 @@ export async function deleteAdminUser(id: number, actor: User) {
     if(!target)throw new Error("Akun tidak ditemukan");
     target.email=deletedEmail;target.active=false;target.managerId=null;target.managerName="";
     for(const member of store.users.filter((member)=>member.managerId===id)){member.managerId=null;member.managerName="";}
-    // Kepemilikan lead dipertahankan agar lead akun nonaktif otomatis masuk lelang.
+    // Kepemilikan lead dipertahankan agar lead akun nonaktif otomatis masuk obral data lama.
     for(const [token,session] of store.sessions)if(session.userId===id)store.sessions.delete(token);
     return {id,deleted:true};
   }
@@ -725,7 +725,7 @@ export async function deleteAdminUser(id: number, actor: User) {
     const [result]=await connection.execute<ResultSetHeader>("UPDATE users SET email=?,active=FALSE,manager_id=NULL WHERE id=? AND email NOT LIKE 'deleted-%@deleted.local'",[deletedEmail,id]);
     if(!result.affectedRows)throw new Error("Akun tidak ditemukan");
     await connection.execute("UPDATE users SET manager_id=NULL WHERE manager_id=?",[id]);
-    // Jangan kosongkan assigned_to: akun sudah nonaktif dan lead-nya menjadi stok lelang.
+    // Jangan kosongkan assigned_to: akun sudah nonaktif dan lead-nya menjadi stok data lama.
     await connection.execute("DELETE FROM sessions WHERE user_id=?",[id]);
     await connection.commit();
     return {id,deleted:true};

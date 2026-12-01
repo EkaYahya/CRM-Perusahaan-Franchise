@@ -35,4 +35,4 @@ for(let attempt=0;attempt<80;attempt++){
 const after=claimState?.cards??before;await screenshot("auction-claimed-mobile.png");
 if(!claimState?.claimed)throw new Error(`Klaim UI gagal: ${JSON.stringify(claimState)}`);
 ws.close();browser.kill();await new Promise((resolve)=>browser.once("exit",resolve));await fs.rm(profile,{recursive:true,force:true}).catch(()=>{});
-console.log(`QA lelang berhasil. Kartu sebelum: ${before}, sesudah: ${after}. Screenshot: ${output}`);
+console.log(`QA obral data lama berhasil. Kartu sebelum: ${before}, sesudah: ${after}. Screenshot: ${output}`);

@@ -7,9 +7,9 @@ export async function POST(_:Request,{params}:{params:Promise<{id:string}>}){
     const actor=await apiUser(["ADMIN","AE","LEAD_AE"]);
     const {id}=await params;
     const leadId=Number(id);
-    if(!Number.isInteger(leadId)||leadId<1)throw new Error("Data lelang tidak valid");
+    if(!Number.isInteger(leadId)||leadId<1)throw new Error("Data lama tidak valid");
     return NextResponse.json(await claimAuctionLead(leadId,actor));
   }catch(error){
-    return NextResponse.json({error:error instanceof Error?error.message:"Gagal mengambil data lelang"},{status:400});
+    return NextResponse.json({error:error instanceof Error?error.message:"Gagal mengambil data lama"},{status:400});
   }
 }

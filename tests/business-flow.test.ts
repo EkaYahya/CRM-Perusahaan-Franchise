@@ -77,14 +77,14 @@ describe("alur lead utama", () => {
     expect((await getChatTemplates(ae)).some((template)=>template.id===custom.id)).toBe(false);
   });
 
-  it("memasukkan lead Lost dan lead AE nonaktif ke lelang", async () => {
+  it("memasukkan lead Lost dan lead AE nonaktif ke obral data lama", async () => {
     const auction=await listAuctionLeads(ae);
     expect(auction.some((lead)=>lead.id===7&&lead.reasons.includes("LOST"))).toBe(true);
     expect(auction.some((lead)=>lead.id===9&&lead.reasons.includes("INACTIVE_AE"))).toBe(true);
     expect(auction.some((lead)=>lead.statusSlug==="deal")).toBe(false);
   });
 
-  it("mengambil data lelang secara aman dan meresetnya menjadi lead Baru", async () => {
+  it("mengambil data lama secara aman dan meresetnya menjadi lead Baru", async () => {
     const result=await claimAuctionLead(7,leadAe);
     const detail=await getLeadDetail(result.leadId,leadAe);
     expect(detail?.lead.assignedTo).toBe(leadAe.id);
@@ -95,12 +95,12 @@ describe("alur lead utama", () => {
     expect((await getAuctionSummary(leadAe)).claimedToday).toBeGreaterThan(0);
   });
 
-  it("akun Management hanya dapat memantau lelang", async () => {
+  it("akun Management hanya dapat memantau obral data lama", async () => {
     await expect(claimAuctionLead(9,management)).rejects.toThrow("hanya dapat memantau");
   });
 
   it("lead milik AE yang dinonaktifkan otomatis dapat diklaim", async () => {
-    const owner=await createAdminResource("user",{name:"AE Lelang",email:"ae-lelang@demo.id",role:"AE",password:"PasswordLelang1"},admin) as User;
+    const owner=await createAdminResource("user",{name:"AE Data Lama",email:"ae-data-lama@demo.id",role:"AE",password:"PasswordDataLama1"},admin) as User;
     const created=await createLead({name:"Lead AE Nonaktif",whatsapp:"081288877706",brandId:3,source:"Manual",assignedTo:owner.id,statusId:3},admin);
     await updateAdminResource("user",owner.id,{active:false},admin);
     expect((await listAuctionLeads(ae)).some((lead)=>lead.id===created.lead.id&&lead.reasons.includes("INACTIVE_AE"))).toBe(true);

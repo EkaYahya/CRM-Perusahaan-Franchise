@@ -18,7 +18,8 @@ await fs.cp(standalone,stage,{
   recursive:true,
   filter(source){
     const relative=path.relative(standalone,source);
-    return !relative.split(path.sep).includes("node_modules");
+    const segments=relative.split(path.sep);
+    return !segments.includes("node_modules")&&segments[0]!=="tmp";
   }
 });
 await fs.rm(path.join(stage,".next","static"),{recursive:true,force:true});
