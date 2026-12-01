@@ -155,6 +155,22 @@ CREATE TABLE IF NOT EXISTS chat_templates (
   UNIQUE KEY uq_template_user_name (user_id, name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS lead_auction_claims (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  lead_id BIGINT UNSIGNED NOT NULL,
+  claimed_by BIGINT UNSIGNED NOT NULL,
+  previous_assigned_to BIGINT UNSIGNED NULL,
+  previous_status_id BIGINT UNSIGNED NOT NULL,
+  reason VARCHAR(40) NOT NULL,
+  claimed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_auction_claim_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE,
+  CONSTRAINT fk_auction_claim_user FOREIGN KEY (claimed_by) REFERENCES users(id),
+  CONSTRAINT fk_auction_previous_user FOREIGN KEY (previous_assigned_to) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_auction_previous_status FOREIGN KEY (previous_status_id) REFERENCES pipeline_statuses(id),
+  INDEX idx_auction_claim_user_time (claimed_by, claimed_at),
+  INDEX idx_auction_claim_lead_time (lead_id, claimed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS status_history (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   lead_id BIGINT UNSIGNED NOT NULL,

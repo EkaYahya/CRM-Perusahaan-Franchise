@@ -74,6 +74,48 @@ export interface ChatTemplate {
   builtIn: boolean;
 }
 
+export type AuctionReason = "LOST" | "INACTIVE_AE";
+
+export interface AuctionLead {
+  id: number;
+  name: string;
+  city: string;
+  brandId: number;
+  brandName: string;
+  brandColor: string;
+  brandLogoUrl: string;
+  packageInterest: string;
+  source: string;
+  potentialValue: number | null;
+  previousAssigneeId: number | null;
+  previousAssigneeName: string;
+  statusId: number;
+  statusName: string;
+  statusSlug: string;
+  reasons: AuctionReason[];
+  enteredAt: string;
+  updatedAt: string;
+  lastActivityAt: string | null;
+}
+
+export interface AuctionClaim {
+  id: number;
+  leadId: number;
+  claimedBy: number;
+  previousAssignedTo: number | null;
+  previousStatusId: number;
+  reason: string;
+  claimedAt: string;
+}
+
+export interface AuctionSummary {
+  available: number;
+  lost: number;
+  inactiveAe: number;
+  claimedToday: number;
+  day: string;
+}
+
 export interface HistoryItem {
   id: number;
   leadId: number;

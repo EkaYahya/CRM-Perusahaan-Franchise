@@ -1,12 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { User } from "@/lib/types";
-import { addActivity, authenticateUser, createAdminResource, createChatTemplate, createLead, deleteAdminUser, deleteCampaignCost, deleteChatTemplate, getChatTemplates, getDailyCampaignCosts, getDashboard, getLeadDetail, getMeta, getTeamOverview, listLeads, saveLeadReport, updateAdminResource, updateLead } from "@/lib/data";
+import { addActivity, authenticateUser, claimAuctionLead, createAdminResource, createChatTemplate, createLead, deleteAdminUser, deleteCampaignCost, deleteChatTemplate, getAuctionSummary, getChatTemplates, getDailyCampaignCosts, getDashboard, getLeadDetail, getMeta, getTeamOverview, listAuctionLeads, listLeads, saveLeadReport, updateAdminResource, updateLead } from "@/lib/data";
 import { getDemoStore } from "@/lib/demo-store";
 import { formatRupiahInput, normalizePhone, rupiahInputDigits } from "@/lib/utils";
 
 const admin: User = { id: 1, name: "Admin DM", email: "admin@demo.id", role: "ADMIN", active: true };
 const ae: User = { id: 2, name: "Alya Putri", email: "ae@demo.id", role: "AE", active: true, managerId: 3 };
 const leadAe: User = { id: 3, name: "Raka Pratama", email: "lead@demo.id", role: "LEAD_AE", active: true };
+const management: User = { id: 4, name: "Manajemen", email: "management@demo.id", role: "MANAGEMENT", active: true };
 let leadId = 0;
 
 beforeAll(() => { process.env.DEMO_MODE = "true"; });
@@ -76,6 +77,37 @@ describe("alur lead utama", () => {
     expect((await getChatTemplates(ae)).some((template)=>template.id===custom.id)).toBe(false);
   });
 
+  it("memasukkan lead Lost dan lead AE nonaktif ke lelang", async () => {
+    const auction=await listAuctionLeads(ae);
+    expect(auction.some((lead)=>lead.id===7&&lead.reasons.includes("LOST"))).toBe(true);
+    expect(auction.some((lead)=>lead.id===9&&lead.reasons.includes("INACTIVE_AE"))).toBe(true);
+    expect(auction.some((lead)=>lead.statusSlug==="deal")).toBe(false);
+  });
+
+  it("mengambil data lelang secara aman dan meresetnya menjadi lead Baru", async () => {
+    const result=await claimAuctionLead(7,leadAe);
+    const detail=await getLeadDetail(result.leadId,leadAe);
+    expect(detail?.lead.assignedTo).toBe(leadAe.id);
+    expect(detail?.lead.statusSlug).toBe("baru");
+    expect(detail?.lead.lostReason).toBe("");
+    expect((await listAuctionLeads(ae)).some((lead)=>lead.id===7)).toBe(false);
+    await expect(claimAuctionLead(7,ae)).rejects.toThrow("baru saja diambil");
+    expect((await getAuctionSummary(leadAe)).claimedToday).toBeGreaterThan(0);
+  });
+
+  it("akun Management hanya dapat memantau lelang", async () => {
+    await expect(claimAuctionLead(9,management)).rejects.toThrow("hanya dapat memantau");
+  });
+
+  it("lead milik AE yang dinonaktifkan otomatis dapat diklaim", async () => {
+    const owner=await createAdminResource("user",{name:"AE Lelang",email:"ae-lelang@demo.id",role:"AE",password:"PasswordLelang1"},admin) as User;
+    const created=await createLead({name:"Lead AE Nonaktif",whatsapp:"081288877706",brandId:3,source:"Manual",assignedTo:owner.id,statusId:3},admin);
+    await updateAdminResource("user",owner.id,{active:false},admin);
+    expect((await listAuctionLeads(ae)).some((lead)=>lead.id===created.lead.id&&lead.reasons.includes("INACTIVE_AE"))).toBe(true);
+    await claimAuctionLead(created.lead.id,ae);
+    expect((await getLeadDetail(created.lead.id,ae))?.lead.assignedTo).toBe(ae.id);
+  });
+
   it("AE dan Lead AE dapat memasukkan lead pribadi", async () => {
     const aeLead=await createLead({name:"Lead Pribadi AE",whatsapp:"081288877701",brandId:2,source:"Referral",assignedTo:3},ae);
     const leaderLead=await createLead({name:"Lead Pribadi Leader",whatsapp:"081288877702",brandId:3,source:"Manual",assignedTo:2},leadAe);
@@ -119,9 +151,13 @@ describe("alur lead utama", () => {
     const store=getDemoStore();
     delete (store as unknown as {campaignCosts?: unknown}).campaignCosts;
     delete (store.ids as unknown as {cost?: number}).cost;
+    delete (store as unknown as {auctionClaims?: unknown}).auctionClaims;
+    delete (store.ids as unknown as {auctionClaim?: number}).auctionClaim;
     const costs=await getDailyCampaignCosts(admin);
     expect(Array.isArray(costs)).toBe(true);
     expect(getDemoStore().ids.cost).toBeGreaterThan(0);
+    expect(Array.isArray(getDemoStore().auctionClaims)).toBe(true);
+    expect(getDemoStore().ids.auctionClaim).toBeGreaterThan(0);
   });
 
   it("admin dapat mengedit password dan menghapus akun tanpa menghapus riwayat CRM", async () => {
@@ -129,9 +165,11 @@ describe("alur lead utama", () => {
     await updateAdminResource("user",created.id,{name:"Akun Uji Edit",email:"akun-edit@demo.id",password:"PasswordBaru1",role:"AE",managerId:3},admin);
     expect(await authenticateUser("akun-uji@demo.id","PasswordLama1")).toBeNull();
     expect((await authenticateUser("akun-edit@demo.id","PasswordBaru1"))?.name).toBe("Akun Uji Edit");
+    const owned=await createLead({name:"Lead Akun Dihapus",whatsapp:"081288877707",brandId:4,source:"Manual",assignedTo:created.id,statusId:3},admin);
     await deleteAdminUser(created.id,admin);
     expect((await getMeta()).users.some((member)=>member.id===created.id)).toBe(false);
     expect(await authenticateUser("akun-edit@demo.id","PasswordBaru1")).toBeNull();
+    expect((await listAuctionLeads(admin)).some((lead)=>lead.id===owned.lead.id&&lead.reasons.includes("INACTIVE_AE"))).toBe(true);
   });
 
   it("menolak admin menghapus atau menonaktifkan akunnya sendiri", async () => {

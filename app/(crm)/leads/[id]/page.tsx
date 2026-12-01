@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Building2, MapPin, Phone, Tag } from "lucide-react";
+import { ArrowLeft, Building2, Gavel, MapPin, Phone, Tag } from "lucide-react";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getLeadDetail, getMeta } from "@/lib/data";
@@ -11,8 +11,8 @@ import { BrandMark } from "@/components/brand-mark";
 import { LeadDetailWorkspace } from "@/components/lead-detail-workspace";
 import { WhatsappTemplateButton } from "@/components/whatsapp-template-button";
 
-export default async function LeadDetailPage({params}:{params:Promise<{id:string}>}){
-  const [user,{id},meta]=await Promise.all([requireUser(),params,getMeta()]);
+export default async function LeadDetailPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<Record<string,string|undefined>>}){
+  const [user,{id},meta,query]=await Promise.all([requireUser(),params,getMeta(),searchParams]);
   const detail=await getLeadDetail(Number(id),user);if(!detail)notFound();
   const {lead,activities,history}=detail;
   const readOnly=user.role==="MANAGEMENT"||(user.role==="LEAD_AE"&&lead.assignedTo!==user.id);
@@ -26,6 +26,7 @@ export default async function LeadDetailPage({params}:{params:Promise<{id:string
   const update=<LeadActions lead={lead} meta={meta} canAssign={user.role==="ADMIN"} readOnly={readOnly}/>;
   const timeline=<section className="card"><div className="card-head"><div><h2>Riwayat aktivitas</h2><span className="subtle">Aktivitas AE dan perubahan status</span></div></div>{!activities.length&&!history.length?<div className="empty"><Phone size={28}/><div>Belum ada aktivitas.</div></div>:<div className="timeline">{[...activities.map((activity)=>({...activity,kind:"activity"})),...history.map((item)=>({...item,kind:"history",occurredAt:item.changedAt}))].sort((a,b)=>String(b.occurredAt).localeCompare(String(a.occurredAt))).map((item)=><div className="timeline-item" key={`${item.kind}-${item.id}`}><span className="timeline-dot"/>{item.kind==="activity"?<><strong>{"type" in item?item.type:"Aktivitas"}</strong><div className="timeline-note">{"note" in item?item.note:""}</div>{"nextFollowup" in item&&item.nextFollowup&&<div className="timeline-followup">Follow-up: {formatDate(item.nextFollowup)}</div>}</>:<><strong>Perubahan status</strong><div className="timeline-note">{"fromStatus" in item?`${item.fromStatus} → ${item.toStatus}`:""}</div></>}<div className="timeline-time">{"userName" in item?item.userName:""} · {formatDate(String(item.occurredAt))}</div></div>)}</div>}</section>;
   return <>
+    {query.auction==="claimed"&&<div className="auction-claimed-banner"><Gavel size={18}/><div><strong>Data lelang berhasil diambil!</strong><span>Lead ini sekarang menjadi tanggung jawab Anda dan statusnya sudah kembali ke Baru. Silakan mulai follow-up.</span></div></div>}
     <div className="page-head lead-detail-head"><div><Link href="/leads" className="back-link"><ArrowLeft size={14}/>Kembali ke daftar</Link><div className="profile-head"><div className="avatar">{initials(lead.name)}</div><div><h1>{lead.name}</h1><div className="actions"><StatusBadge lead={lead}/><BrandMark name={lead.brandName} color={lead.brandColor} logoUrl={lead.brandLogoUrl}/></div></div></div></div><div className="actions">{user.role==="ADMIN"&&<EditLeadModal lead={lead} meta={meta}/>}<WhatsappTemplateButton phone={lead.whatsapp} leadName={lead.name} brandName={lead.brandName} aeName={lead.assignedName}/></div></div>
     <LeadDetailWorkspace summary={summary} update={update} history={timeline}/>
   </>;

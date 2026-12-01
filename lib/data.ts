@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { getPool, isDemoMode } from "@/lib/db";
 import { canSeeAll, getDemoStore } from "@/lib/demo-store";
-import type { Activity, AppSettings, Brand, Campaign, CampaignMetric, ChatTemplate, DailyCampaignCost, DashboardData, HistoryItem, Lead, LeadInput, MetaData, PipelineStatus, Role, TeamMemberProgress, User } from "@/lib/types";
+import type { Activity, AppSettings, AuctionLead, AuctionReason, AuctionSummary, Brand, Campaign, CampaignMetric, ChatTemplate, DailyCampaignCost, DashboardData, HistoryItem, Lead, LeadInput, MetaData, PipelineStatus, Role, TeamMemberProgress, User } from "@/lib/types";
 import { normalizePhone } from "@/lib/utils";
 
 export interface LeadFilters {
@@ -20,7 +20,7 @@ function jakartaDayBounds() {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Jakarta", year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(new Date());
   const value = Object.fromEntries(parts.map((part) => [part.type,part.value]));
   const day = `${value.year}-${value.month}-${value.day}`;
-  return { start:new Date(`${day}T00:00:00+07:00`), end:new Date(`${day}T23:59:59.999+07:00`) };
+  return { day, start:new Date(`${day}T00:00:00+07:00`), end:new Date(`${day}T23:59:59.999+07:00`) };
 }
 
 export async function authenticateUser(email: string, password: string): Promise<User | null> {
@@ -425,6 +425,88 @@ export async function deleteChatTemplate(id:number,actor:User){
   if(!result.affectedRows)throw new Error("Template tidak ditemukan");
 }
 
+export interface AuctionFilters { q?:string; brand?:string; reason?:string }
+
+function auctionReasons(lead:Pick<Lead,"statusSlug"|"assignedTo">,owner?:Pick<User,"active">):AuctionReason[]{
+  const reasons:AuctionReason[]=[];
+  if(["lost","drop"].includes(lead.statusSlug))reasons.push("LOST");
+  if(lead.assignedTo!=null&&owner&&!owner.active&&!["deal","tidak-valid"].includes(lead.statusSlug))reasons.push("INACTIVE_AE");
+  return reasons;
+}
+
+export async function listAuctionLeads(_actor:User,filters:AuctionFilters={}):Promise<AuctionLead[]>{
+  if(isDemoMode()){
+    const store=getDemoStore(),q=filters.q?.trim().toLowerCase();
+    return store.leads.flatMap((lead)=>{
+      const owner=store.users.find((user)=>user.id===lead.assignedTo);
+      const reasons=auctionReasons(lead,owner);
+      if(!reasons.length)return [];
+      if(filters.reason==="lost"&&!reasons.includes("LOST"))return [];
+      if(filters.reason==="inactive"&&!reasons.includes("INACTIVE_AE"))return [];
+      if(filters.brand&&String(lead.brandId)!==filters.brand)return [];
+      if(q&&!`${lead.name} ${lead.city} ${lead.brandName} ${lead.packageInterest}`.toLowerCase().includes(q))return [];
+      const lastActivity=store.activities.filter((activity)=>activity.leadId===lead.id).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt))[0];
+      return [{id:lead.id,name:lead.name,city:lead.city,brandId:lead.brandId,brandName:lead.brandName,brandColor:lead.brandColor,brandLogoUrl:lead.brandLogoUrl,packageInterest:lead.packageInterest,source:lead.source,potentialValue:lead.potentialValue,previousAssigneeId:lead.assignedTo,previousAssigneeName:lead.assignedName,statusId:lead.statusId,statusName:lead.statusName,statusSlug:lead.statusSlug,reasons,enteredAt:lead.enteredAt,updatedAt:lead.updatedAt,lastActivityAt:lastActivity?.occurredAt||null}];
+    }).sort((a,b)=>a.updatedAt.localeCompare(b.updatedAt));
+  }
+  const where=["(ps.slug IN ('lost','drop') OR (l.assigned_to IS NOT NULL AND u.active=FALSE AND ps.slug NOT IN ('deal','tidak-valid')))"],params:Array<string|number>=[];
+  if(filters.q){where.push("(c.name LIKE ? OR c.city LIKE ? OR b.name LIKE ? OR l.package_interest LIKE ?)");const q=`%${filters.q}%`;params.push(q,q,q,q);}
+  if(filters.brand){where.push("l.brand_id=?");params.push(filters.brand);}
+  if(filters.reason==="lost")where.push("ps.slug IN ('lost','drop')");
+  if(filters.reason==="inactive")where.push("l.assigned_to IS NOT NULL AND u.active=FALSE AND ps.slug NOT IN ('deal','tidak-valid')");
+  const [rows]=await getPool().execute<RowDataPacket[]>(`SELECT l.id,c.name,COALESCE(c.city,'') city,l.brand_id brandId,b.name brandName,b.color brandColor,COALESCE(b.logo_url,'') brandLogoUrl,COALESCE(l.package_interest,'') packageInterest,l.source,l.potential_value potentialValue,l.assigned_to previousAssigneeId,COALESCE(u.name,'Belum dibagikan') previousAssigneeName,l.status_id statusId,ps.name statusName,ps.slug statusSlug,l.entered_at enteredAt,l.updated_at updatedAt,la.lastActivityAt,ps.slug IN ('lost','drop') isLost,(l.assigned_to IS NOT NULL AND u.active=FALSE AND ps.slug NOT IN ('deal','tidak-valid')) isInactive FROM leads l JOIN contacts c ON c.id=l.contact_id JOIN brands b ON b.id=l.brand_id JOIN pipeline_statuses ps ON ps.id=l.status_id LEFT JOIN users u ON u.id=l.assigned_to LEFT JOIN (SELECT lead_id,MAX(occurred_at) lastActivityAt FROM activities GROUP BY lead_id) la ON la.lead_id=l.id WHERE ${where.join(" AND ")} ORDER BY l.updated_at ASC LIMIT 500`,params);
+  return rows.map((row)=>({id:Number(row.id),name:String(row.name),city:String(row.city||""),brandId:Number(row.brandId),brandName:String(row.brandName),brandColor:String(row.brandColor),brandLogoUrl:String(row.brandLogoUrl||""),packageInterest:String(row.packageInterest||""),source:String(row.source),potentialValue:row.potentialValue==null?null:Number(row.potentialValue),previousAssigneeId:row.previousAssigneeId==null?null:Number(row.previousAssigneeId),previousAssigneeName:String(row.previousAssigneeName),statusId:Number(row.statusId),statusName:String(row.statusName),statusSlug:String(row.statusSlug),reasons:[...(bool(row.isLost)?["LOST" as const]:[]),...(bool(row.isInactive)?["INACTIVE_AE" as const]:[])],enteredAt:dateIso(row.enteredAt)!,updatedAt:dateIso(row.updatedAt)!,lastActivityAt:dateIso(row.lastActivityAt)}));
+}
+
+export async function getAuctionSummary(actor:User,availableLeads?:AuctionLead[]):Promise<AuctionSummary>{
+  const leads=availableLeads||await listAuctionLeads(actor);
+  const {day,start,end}=jakartaDayBounds();
+  let claimedToday=0;
+  if(isDemoMode())claimedToday=getDemoStore().auctionClaims.filter((claim)=>claim.claimedBy===actor.id&&new Date(claim.claimedAt)>=start&&new Date(claim.claimedAt)<=end).length;
+  else {
+    const [rows]=await getPool().execute<RowDataPacket[]>("SELECT COUNT(*) count FROM lead_auction_claims WHERE claimed_by=? AND claimed_at>=? AND claimed_at<=?",[actor.id,start,end]);
+    claimedToday=Number(rows[0]?.count||0);
+  }
+  return {available:leads.length,lost:leads.filter((lead)=>lead.reasons.includes("LOST")).length,inactiveAe:leads.filter((lead)=>lead.reasons.includes("INACTIVE_AE")).length,claimedToday,day};
+}
+
+const auctionClaimRoles:Role[]=["ADMIN","AE","LEAD_AE"];
+
+export async function claimAuctionLead(leadId:number,actor:User){
+  if(!auctionClaimRoles.includes(actor.role))throw new Error("Akun ini hanya dapat memantau data lelang");
+  if(isDemoMode()){
+    const store=getDemoStore(),lead=store.leads.find((item)=>item.id===leadId);
+    if(!lead)throw new Error("Data lelang tidak ditemukan");
+    const owner=store.users.find((user)=>user.id===lead.assignedTo),reasons=auctionReasons(lead,owner);
+    if(!reasons.length)throw new Error("Data ini baru saja diambil pengguna lain");
+    const freshStatus=store.statuses.find((status)=>status.slug==="baru");
+    if(!freshStatus)throw new Error("Status Baru tidak tersedia");
+    const previousAssignedTo=lead.assignedTo,previousStatusId=lead.statusId,previousStatusName=lead.statusName,now=new Date().toISOString();
+    store.auctionClaims.push({id:store.ids.auctionClaim++,leadId,claimedBy:actor.id,previousAssignedTo,previousStatusId,reason:reasons.join("+"),claimedAt:now});
+    if(previousStatusId!==freshStatus.id)store.history.push({id:store.ids.history++,leadId,fromStatus:previousStatusName,toStatus:freshStatus.name,changedAt:now,userName:actor.name});
+    Object.assign(lead,{assignedTo:actor.id,assignedName:actor.name,statusId:freshStatus.id,statusName:freshStatus.name,statusSlug:freshStatus.slug,statusColor:freshStatus.color,dealValue:null,nextFollowup:null,lostReason:"",updatedAt:now});
+    return {leadId,name:lead.name};
+  }
+  const connection=await getPool().getConnection();
+  try{
+    await connection.beginTransaction();
+    const [rows]=await connection.execute<RowDataPacket[]>("SELECT l.id,l.assigned_to assignedTo,l.status_id statusId,ps.slug statusSlug,c.name,u.active assigneeActive FROM leads l JOIN contacts c ON c.id=l.contact_id JOIN pipeline_statuses ps ON ps.id=l.status_id LEFT JOIN users u ON u.id=l.assigned_to WHERE l.id=? FOR UPDATE",[leadId]);
+    const row=rows[0];if(!row)throw new Error("Data lelang tidak ditemukan");
+    const isLost=["lost","drop"].includes(String(row.statusSlug));
+    const isInactive=row.assignedTo!=null&&!bool(row.assigneeActive)&&!["deal","tidak-valid"].includes(String(row.statusSlug));
+    if(!isLost&&!isInactive)throw new Error("Data ini baru saja diambil pengguna lain");
+    const [statusRows]=await connection.execute<RowDataPacket[]>("SELECT id FROM pipeline_statuses WHERE slug='baru' AND active=TRUE LIMIT 1");
+    if(!statusRows[0])throw new Error("Status Baru tidak tersedia");
+    const freshStatusId=Number(statusRows[0].id),previousStatusId=Number(row.statusId),previousAssignedTo=row.assignedTo==null?null:Number(row.assignedTo),reason=[isLost?"LOST":"",isInactive?"INACTIVE_AE":""].filter(Boolean).join("+");
+    await connection.execute("INSERT INTO lead_auction_claims (lead_id,claimed_by,previous_assigned_to,previous_status_id,reason) VALUES (?,?,?,?,?)",[leadId,actor.id,previousAssignedTo,previousStatusId,reason]);
+    await connection.execute("UPDATE leads SET assigned_to=?,status_id=?,deal_value=NULL,next_followup=NULL,lost_reason=NULL WHERE id=?",[actor.id,freshStatusId,leadId]);
+    if(previousStatusId!==freshStatusId)await connection.execute("INSERT INTO status_history (lead_id,from_status_id,to_status_id,changed_by) VALUES (?,?,?,?)",[leadId,previousStatusId,freshStatusId,actor.id]);
+    await connection.execute("UPDATE users SET last_assigned_at=NOW() WHERE id=?",[actor.id]);
+    await connection.commit();
+    return {leadId,name:String(row.name)};
+  }catch(error){await connection.rollback();throw error;}finally{connection.release();}
+}
+
 export async function getDashboard(user: User, filters: LeadFilters = {}): Promise<DashboardData> {
   const leads = await listLeads(user, { ...filters, limit: 2000 });
   const {start,end}=jakartaDayBounds();
@@ -633,7 +715,7 @@ export async function deleteAdminUser(id: number, actor: User) {
     if(!target)throw new Error("Akun tidak ditemukan");
     target.email=deletedEmail;target.active=false;target.managerId=null;target.managerName="";
     for(const member of store.users.filter((member)=>member.managerId===id)){member.managerId=null;member.managerName="";}
-    for(const lead of store.leads.filter((lead)=>lead.assignedTo===id)){lead.assignedTo=null;lead.assignedName="Belum dibagikan";}
+    // Kepemilikan lead dipertahankan agar lead akun nonaktif otomatis masuk lelang.
     for(const [token,session] of store.sessions)if(session.userId===id)store.sessions.delete(token);
     return {id,deleted:true};
   }
@@ -643,7 +725,7 @@ export async function deleteAdminUser(id: number, actor: User) {
     const [result]=await connection.execute<ResultSetHeader>("UPDATE users SET email=?,active=FALSE,manager_id=NULL WHERE id=? AND email NOT LIKE 'deleted-%@deleted.local'",[deletedEmail,id]);
     if(!result.affectedRows)throw new Error("Akun tidak ditemukan");
     await connection.execute("UPDATE users SET manager_id=NULL WHERE manager_id=?",[id]);
-    await connection.execute("UPDATE leads SET assigned_to=NULL WHERE assigned_to=?",[id]);
+    // Jangan kosongkan assigned_to: akun sudah nonaktif dan lead-nya menjadi stok lelang.
     await connection.execute("DELETE FROM sessions WHERE user_id=?",[id]);
     await connection.commit();
     return {id,deleted:true};

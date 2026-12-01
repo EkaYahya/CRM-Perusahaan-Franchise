@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import type { Activity, AppSettings, Brand, Campaign, ChatTemplate, DailyCampaignCost, HistoryItem, Lead, PipelineStatus, Role, User } from "@/lib/types";
+import type { Activity, AppSettings, AuctionClaim, Brand, Campaign, ChatTemplate, DailyCampaignCost, HistoryItem, Lead, PipelineStatus, Role, User } from "@/lib/types";
 
 export interface DemoUser extends User { passwordHash: string }
 interface DemoSession { userId: number; expiresAt: number }
@@ -14,9 +14,10 @@ export interface DemoStore {
   leads: Lead[];
   activities: Activity[];
   chatTemplates: ChatTemplate[];
+  auctionClaims: AuctionClaim[];
   history: HistoryItem[];
   sessions: Map<string, DemoSession>;
-  ids: { lead: number; activity: number; history: number; user: number; brand: number; status: number; campaign: number; cost: number; template: number };
+  ids: { lead: number; activity: number; history: number; user: number; brand: number; status: number; campaign: number; cost: number; template: number; auctionClaim: number };
 }
 
 const iso = (days: number, hour = 9) => {
@@ -45,7 +46,8 @@ const users: DemoUser[] = [
   { id: 1, name: "Admin DM", email: "admin@demo.id", role: "ADMIN", active: true, managerId: null, passwordHash },
   { id: 2, name: "Alya Putri", email: "ae@demo.id", role: "AE", active: true, managerId: 3, managerName: "Raka Pratama", passwordHash },
   { id: 3, name: "Raka Pratama", email: "lead@demo.id", role: "LEAD_AE", active: true, managerId: null, passwordHash },
-  { id: 4, name: "Manajemen", email: "management@demo.id", role: "MANAGEMENT", active: true, managerId: null, passwordHash }
+  { id: 4, name: "Manajemen", email: "management@demo.id", role: "MANAGEMENT", active: true, managerId: null, passwordHash },
+  { id: 5, name: "Dimas Nonaktif", email: "dimas-nonaktif@demo.id", role: "AE", active: false, managerId: 3, managerName: "Raka Pratama", passwordHash }
 ];
 
 const leadSeed = [
@@ -56,7 +58,8 @@ const leadSeed = [
   [5,"Siska Permata","6287791112205","Tangerang",4,"Paket Basic",90000000,"Meta Ads",1,null,"Baru",null,100000000],
   [6,"Fajar Hidayat","6282291112206","Bogor",2,"Paket Resto",250000000,"Google Ads",6,2,"Negosiasi",2,280000000],
   [7,"Vina Amelia","6289691112207","Surabaya",3,"Paket Kios",175000000,"Organik",8,2,"Lost",null,190000000],
-  [8,"Rizky Ananda","6281591112208","Semarang",4,"Paket Plus",210000000,"Website",5,3,"Penawaran Dikirim",-1,230000000]
+  [8,"Rizky Ananda","6281591112208","Semarang",4,"Paket Plus",210000000,"Website",5,3,"Penawaran Dikirim",-1,230000000],
+  [9,"Galih Prakoso","6281291112209","Cirebon",2,"Paket Resto",225000000,"Referral",3,5,"Tertarik",-4,250000000]
 ] as const;
 
 function makeLead(row: typeof leadSeed[number]): Lead {
@@ -98,8 +101,9 @@ function createStore(): DemoStore {
       { id: 3, leadId: 4, type: "Penawaran", note: "Deal paket lengkap setelah revisi penawaran.", occurredAt: iso(-1, 15), nextFollowup: null, userName: "Raka Pratama" }
     ],
     chatTemplates: [],
+    auctionClaims: [],
     history: leads.filter((l) => l.statusId !== 1).map((l, i) => ({ id: i + 1, leadId: l.id, fromStatus: "Baru", toStatus: l.statusName, changedAt: l.updatedAt, userName: l.assignedName })),
-    sessions: new Map(), ids: { lead: 9, activity: 4, history: 8, user: 5, brand: 5, status: 10, campaign: 3, cost: 3, template: 1 }
+    sessions: new Map(), ids: { lead: 10, activity: 4, history: 9, user: 6, brand: 5, status: 10, campaign: 3, cost: 3, template: 1, auctionClaim: 1 }
   };
 }
 
@@ -110,6 +114,7 @@ function migrateDemoStore(store: DemoStore) {
   // baru ditambahkan tanpa menghapus lead atau aktivitas demo yang sedang dipakai.
   if (!Array.isArray(store.campaignCosts)) store.campaignCosts = createStore().campaignCosts;
   if (!Array.isArray(store.chatTemplates)) store.chatTemplates = [];
+  if (!Array.isArray(store.auctionClaims)) store.auctionClaims = [];
   if (typeof store.settings.logoUrl !== "string") store.settings.logoUrl = "";
   for (const brand of store.brands) {
     if (typeof brand.logoUrl !== "string") brand.logoUrl = "";
@@ -124,6 +129,9 @@ function migrateDemoStore(store: DemoStore) {
   }
   if (typeof store.ids.template !== "number") {
     store.ids.template = Math.max(0, ...store.chatTemplates.map((item) => item.id)) + 1;
+  }
+  if (typeof store.ids.auctionClaim !== "number") {
+    store.ids.auctionClaim = Math.max(0, ...store.auctionClaims.map((item) => item.id)) + 1;
   }
   return store;
 }
