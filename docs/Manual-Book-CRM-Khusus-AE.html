@@ -60,6 +60,10 @@
     .phone-shot img { max-height:112mm; }
     .compact-shot { width:46mm; }
     .compact-shot img { max-height:84mm; }
+    .auction-shot { width:40mm; }
+    .auction-shot img { max-height:70mm; }
+    .auction-page .steps li { min-height:9mm; margin-bottom:1mm; padding-top:1mm; padding-bottom:1mm; }
+    .auction-page .callout { margin:2mm 0; padding:3mm 4mm; }
     table { width:100%; margin:3mm 0 5mm; border-collapse:collapse; font-size:9pt; break-inside:avoid; }
     th { color:white; background:var(--dark); text-align:left; }
     th,td { padding:2.6mm 2.8mm; border:1px solid var(--line); vertical-align:top; }
@@ -72,15 +76,18 @@
     .sop .task { padding:3mm 4mm; }
     .mini { color:var(--muted); font-size:8.5pt; }
     .kbd { display:inline-block; padding:.5mm 2mm; border:1px solid #c9d5d3; border-bottom-width:2px; border-radius:2mm; background:white; font-size:8pt; font-weight:700; }
+    .wide { grid-column:1 / -1; }
+    .broadcast-copy { margin:4mm 0; padding:5mm; border:1px solid var(--line); border-radius:4mm; background:#f7faf9; white-space:pre-wrap; font-family:"Segoe UI",Arial,sans-serif; font-size:9.5pt; line-height:1.55; }
     .footer { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; padding-top:2mm; border-top:1px solid var(--line); color:#718185; font-size:7.7pt; }
     @media screen { body { width:210mm; margin:12mm auto; padding:13mm 15mm 14mm; box-shadow:0 8px 40px rgba(15,59,55,.18); } .cover { margin:-13mm -15mm -14mm; } }
+    @media print { html,body { background:white; } }
   </style>
 </head>
 <body>
   <section class="page cover">
     <div class="brand"><div class="brand-mark">SM</div><div><strong>CRM Lead Kemitraan</strong><span>PT Sukses Makmur Intertama</span></div></div>
-    <div class="cover-main"><div class="eyebrow">Panduan operasional</div><h1>Manual Book<br>Khusus AE</h1><p class="lead">Panduan kerja Account Executive untuk mengelola lead, mencatat komunikasi, menjadwalkan follow-up, dan menjaga pipeline tetap akurat.</p></div>
-    <div class="cover-meta"><span class="chip">Account Executive</span><span class="chip">Versi 2.0</span><span class="chip">Oktober 2026</span></div>
+    <div class="cover-main"><div class="eyebrow">Panduan operasional</div><h1>Manual Book<br>Khusus AE</h1><p class="lead">Panduan kerja Account Executive untuk mengelola lead, mencatat komunikasi, menjadwalkan follow-up, menggunakan template WhatsApp, dan mengambil data lelang.</p></div>
+    <div class="cover-meta"><span class="chip">Account Executive</span><span class="chip">Versi 3.0</span><span class="chip">Desember 2026</span></div>
   </section>
 
   <section class="page">
@@ -93,9 +100,10 @@
       <div class="card"><h4>Memasukkan lead pribadi</h4><p class="mini">Lead yang dibuat AE otomatis menjadi tanggung jawab AE tersebut.</p></div>
       <div class="card"><h4>Memperbarui progres</h4><p class="mini">Status, aktivitas, hasil percakapan, nilai, dan jadwal follow-up disimpan dalam satu laporan.</p></div>
       <div class="card"><h4>Mengelola template chat</h4><p class="mini">Pilih template WhatsApp bawaan atau buat template pribadi sesuai kebutuhan.</p></div>
+      <div class="card wide"><h4>Mengambil lead dari lelang</h4><p class="mini">AE dapat mengambil lead Lost atau lead milik AE nonaktif. Setelah diklaim, status kembali menjadi Baru dan riwayat lama tetap tersimpan.</p></div>
     </div>
     <h3>Batas akses AE</h3>
-    <ul class="avoid"><li>Tidak dapat melihat lead milik AE lain.</li><li>Tidak dapat memindahkan penanggung jawab lead.</li><li>Tidak dapat mengubah data master, pengguna, biaya iklan, atau laporan manajemen.</li><li>Tidak dapat mengoreksi nama/nomor/brand secara langsung; minta bantuan Admin jika salah input.</li></ul>
+    <ul class="avoid"><li>Tidak dapat melihat lead aktif milik AE lain di luar menu Lelang Lead.</li><li>Tidak dapat memindahkan penanggung jawab lead.</li><li>Tidak dapat mengubah data master, pengguna, biaya iklan, atau laporan manajemen.</li><li>Tidak dapat mengoreksi nama/nomor/brand secara langsung; minta bantuan Admin jika salah input.</li></ul>
     <div class="callout"><strong>Alamat CRM</strong><code>https://crm.suksesmakmurintertama.co.id</code></div>
     <div class="footer"><span>Manual Book Khusus AE</span><span>CRM Lead Kemitraan</span></div>
   </section>
@@ -105,9 +113,9 @@
     <ol class="steps"><li>Buka alamat CRM melalui Chrome, Edge, atau browser modern.</li><li>Masukkan <b>email</b> dan <b>kata sandi</b> akun AE.</li><li>Tekan <b>Masuk</b>. Setelah berhasil, Anda diarahkan ke Dashboard.</li></ol>
     <div class="callout danger"><strong>Jangan berbagi password</strong>Jika lupa password, minta Admin menggantinya. Jangan mengirim password lama melalui grup umum.</div>
     <h3>Menu AE</h3>
-    <table><thead><tr><th>Menu</th><th>Fungsi</th></tr></thead><tbody><tr><td><b>Dashboard</b></td><td>Melihat ringkasan lead dan prioritas hari ini.</td></tr><tr><td><b>Daftar Lead</b></td><td>Mencari dan membuka lead yang menjadi tanggung jawab Anda.</td></tr><tr><td><b>Pipeline</b></td><td>Melihat posisi lead berdasarkan tahap penjualan.</td></tr></tbody></table>
+    <table><thead><tr><th>Menu</th><th>Fungsi</th></tr></thead><tbody><tr><td><b>Dashboard</b></td><td>Melihat ringkasan lead dan prioritas hari ini.</td></tr><tr><td><b>Daftar Lead</b></td><td>Mencari dan membuka lead yang menjadi tanggung jawab Anda.</td></tr><tr><td><b>Lelang Lead</b></td><td>Melihat dan mengambil lead recycle yang tersedia.</td></tr><tr><td><b>Pipeline</b></td><td>Melihat posisi lead berdasarkan tahap penjualan.</td></tr></tbody></table>
     <h3>Tampilan mobile</h3>
-    <div class="grid-2"><div><ul><li><b>Beranda</b> — Dashboard.</li><li><b>Lead</b> — Daftar Lead.</li><li><b>Tambah</b> — input lead baru.</li><li><b>Pipeline</b> — posisi lead.</li><li><b>Menu</b> — informasi akun dan logout.</li></ul><p>Untuk keluar, tekan <b>Menu → Keluar dari akun</b>.</p></div><figure class="screenshot phone-shot compact-shot"><img src="../.artifacts/manual-ae/ae-mobile-menu.png" alt="Menu mobile AE"><figcaption>Menu mobile akun AE.</figcaption></figure></div>
+    <div class="grid-2"><div><ul><li><b>Beranda</b> — Dashboard.</li><li><b>Lead</b> — Daftar Lead.</li><li><b>Tambah</b> — input lead baru.</li><li><b>Pipeline</b> — posisi lead.</li><li><b>Menu</b> — Lelang Lead, informasi akun, dan logout.</li></ul><p>Untuk keluar, tekan <b>Menu → Keluar dari akun</b>.</p></div><figure class="screenshot phone-shot compact-shot"><img src="../.artifacts/auction/auction-mobile.png" alt="Lelang Lead pada mobile"><figcaption>Menu Lelang Lead sudah tersedia pada tampilan mobile.</figcaption></figure></div>
     <div class="footer"><span>1 · Login dan navigasi</span><span>Manual AE</span></div>
   </section>
 
@@ -162,32 +170,45 @@
     <div class="footer"><span>7 · Template WhatsApp</span><span>Manual AE</span></div>
   </section>
 
+  <section class="page auction-page">
+    <div class="section-head"><div class="section-no">8</div><div><h2>Lelang Lead</h2><p>Mengambil data recycle yang masih layak ditindaklanjuti.</p></div></div>
+    <div class="grid-2"><figure class="screenshot phone-shot auction-shot"><img src="../.artifacts/auction/auction-mobile.png" alt="Daftar lelang mobile"><figcaption>Stok lelang menampilkan alasan Lost atau AE nonaktif.</figcaption></figure><figure class="screenshot phone-shot auction-shot"><img src="../.artifacts/auction/auction-claimed-mobile.png" alt="Lead berhasil diklaim"><figcaption>Setelah diklaim, lead langsung terbuka dan kembali berstatus Baru.</figcaption></figure></div>
+    <h3>Lead yang masuk lelang</h3>
+    <ul class="checklist"><li>Lead berstatus Lost atau Drop.</li><li>Lead aktif milik AE yang sudah dinonaktifkan atau dihapus oleh Admin.</li><li>Lead Deal dan Tidak Valid milik AE nonaktif tidak dimasukkan ke lelang.</li></ul>
+    <h3>Cara mengambil data</h3>
+    <ol class="steps"><li>Buka menu <b>Lelang Lead</b>.</li><li>Gunakan pencarian atau filter brand dan alasan bila diperlukan.</li><li>Tekan <b>Ambil data</b>, lalu konfirmasi.</li><li>Sistem memindahkan penanggung jawab kepada Anda dan mengubah status menjadi <b>Baru</b>.</li><li>Buka WhatsApp, hubungi mitra, lalu simpan hasilnya melalui tab <b>Update</b>.</li></ol>
+    <div class="callout warn"><strong>Siapa cepat, dia dapat</strong>Lead hanya dapat diklaim satu pengguna. Jika orang lain lebih dulu mengambilnya, muat ulang daftar dan pilih lead lain.</div>
+    <div class="callout"><strong>Riwayat tetap aman</strong>Catatan aktivitas dan riwayat status sebelumnya tidak dihapus. Nomor kontak baru terbuka setelah klaim berhasil. Jika stok tersedia dan Anda belum mengambil data hari ini, CRM dapat menampilkan pengingat “UDAH JAGO BOS, GA AMBIL DATA LELANG?” saat login.</div>
+    <div class="footer"><span>8 · Lelang Lead</span><span>Manual AE</span></div>
+  </section>
+
   <section class="page">
-    <div class="section-head"><div class="section-no">8</div><div><h2>Pipeline AE</h2><p>Melihat posisi seluruh lead Anda dari Baru sampai hasil akhir.</p></div></div>
+    <div class="section-head"><div class="section-no">9</div><div><h2>Pipeline AE</h2><p>Melihat posisi seluruh lead Anda dari Baru sampai hasil akhir.</p></div></div>
     <figure class="screenshot"><img src="../.artifacts/manual-ae/ae-pipeline.png" alt="Pipeline AE"><figcaption>Pipeline AE hanya menampilkan lead yang menjadi tanggung jawab akun tersebut.</figcaption></figure>
     <ul class="checklist"><li>Gunakan filter brand untuk fokus pada lini tertentu.</li><li>Kartu menampilkan nama, brand, nilai potensi, dan jadwal follow-up.</li><li>Tekan kartu untuk membuka detail lead.</li><li>Geser board horizontal untuk melihat tahap selanjutnya.</li></ul>
     <div class="callout warn"><strong>Pipeline bukan drag-and-drop</strong>Untuk memindahkan tahap, buka detail lead dan ubah pilihan <b>Status</b>. Perubahan tersebut akan masuk ke riwayat.</div>
     <h3>Urutan status</h3>
     <p>Baru → Sudah Dihubungi → Tertarik → Meeting Dijadwalkan → Penawaran Dikirim → Negosiasi → Deal / Lost / Tidak Valid.</p>
-    <div class="footer"><span>8 · Pipeline AE</span><span>Manual AE</span></div>
+    <div class="footer"><span>9 · Pipeline AE</span><span>Manual AE</span></div>
   </section>
 
   <section class="page">
-    <div class="section-head"><div class="section-no">9</div><div><h2>SOP harian AE</h2><p>Kebiasaan kerja singkat agar tidak ada lead yang terlewat.</p></div></div>
+    <div class="section-head"><div class="section-no">10</div><div><h2>SOP harian AE</h2><p>Kebiasaan kerja singkat agar tidak ada lead yang terlewat.</p></div></div>
     <div class="sop"><div class="time">Awal hari</div><div class="task"><b>Dashboard:</b> cek follow-up terlambat dan lead belum dihubungi.</div></div>
     <div class="sop"><div class="time">Prioritas 1</div><div class="task">Hubungi lead baru secepat mungkin dan catat hasil respons pertama.</div></div>
     <div class="sop"><div class="time">Prioritas 2</div><div class="task">Selesaikan follow-up yang jatuh tempo hari ini.</div></div>
+    <div class="sop"><div class="time">Lelang</div><div class="task">Cek stok lelang. Jika mengambil data, segera lakukan kontak pertama dan catat hasilnya.</div></div>
     <div class="sop"><div class="time">Setelah kontak</div><div class="task">Update status, aktivitas, nilai potensi/deal, dan jadwal berikutnya.</div></div>
     <div class="sop"><div class="time">Akhir hari</div><div class="task">Pastikan tidak ada percakapan hari ini yang belum dicatat.</div></div>
     <h3>Checklist sebelum menutup CRM</h3>
     <ul class="checklist"><li>Semua lead baru hari ini sudah dicoba dihubungi.</li><li>Semua percakapan hari ini sudah memiliki catatan.</li><li>Lead aktif memiliki jadwal atau langkah berikutnya yang jelas.</li><li>Status sesuai dengan kondisi terakhir.</li><li>Deal sudah memiliki nilai deal; Lost memiliki alasan.</li></ul>
     <h3>Standar kualitas data</h3>
     <div class="grid-3"><div class="card"><h4>Jelas</h4><p class="mini">Catatan dapat dipahami orang lain tanpa bertanya ulang.</p></div><div class="card"><h4>Terkini</h4><p class="mini">Update dilakukan segera setelah komunikasi.</p></div><div class="card"><h4>Dapat ditindaklanjuti</h4><p class="mini">Ada langkah dan waktu berikutnya.</p></div></div>
-    <div class="footer"><span>9 · SOP harian AE</span><span>Manual AE</span></div>
+    <div class="footer"><span>10 · SOP harian AE</span><span>Manual AE</span></div>
   </section>
 
   <section class="page">
-    <div class="section-head"><div class="section-no">10</div><div><h2>Kendala umum AE</h2><p>Langkah awal sebelum meminta bantuan Admin.</p></div></div>
+    <div class="section-head"><div class="section-no">11</div><div><h2>Kendala umum AE</h2><p>Langkah awal sebelum meminta bantuan Admin.</p></div></div>
     <table><thead><tr><th>Kendala</th><th>Solusi</th></tr></thead><tbody>
       <tr><td>Tidak bisa login</td><td>Periksa email, password, dan Caps Lock. Minta Admin memastikan akun aktif.</td></tr>
       <tr><td>Lead tidak terlihat</td><td>Hapus filter. Jika tetap tidak ada, minta Admin memeriksa penanggung jawab lead.</td></tr>
@@ -195,6 +216,8 @@
       <tr><td>Lead dianggap duplikat</td><td>Cari nomor pada Daftar Lead dan lanjutkan dari data yang sudah ada.</td></tr>
       <tr><td>Follow-up tetap merah</td><td>Simpan jadwal baru dengan waktu mendatang setelah melakukan tindakan.</td></tr>
       <tr><td>Template WhatsApp tidak tampil</td><td>Muat ulang halaman. Jika tetap gagal, kirim screenshot kepada Admin.</td></tr>
+      <tr><td>Data lelang gagal diambil</td><td>Data kemungkinan sudah diklaim pengguna lain. Muat ulang halaman Lelang Lead dan pilih data yang masih tersedia.</td></tr>
+      <tr><td>Pengingat lelang muncul saat login</td><td>Pengingat tampil saat stok tersedia dan Anda belum mengambil data pada hari tersebut. Tutup atau buka menu Lelang Lead.</td></tr>
       <tr><td>Tampilan belum berubah</td><td>Tekan <span class="kbd">Ctrl</span> + <span class="kbd">F5</span>, atau tutup dan buka kembali browser.</td></tr>
     </tbody></table>
     <h3>Saat meminta bantuan, kirimkan</h3>
@@ -202,7 +225,37 @@
     <div class="callout danger"><strong>Jangan mengirim password</strong>Admin tidak membutuhkan password lama Anda untuk memeriksa masalah.</div>
     <h3>Kontak bantuan</h3>
     <table><tbody><tr><td style="width:35%"><b>Lead AE</b></td><td>............................................................</td></tr><tr><td><b>Admin CRM</b></td><td>............................................................</td></tr></tbody></table>
-    <div class="footer"><span>10 · Kendala umum</span><span>Versi 2.0 · Oktober 2026</span></div>
+    <div class="footer"><span>11 · Kendala umum</span><span>Versi 3.0 · Desember 2026</span></div>
+  </section>
+
+  <section class="page">
+    <div class="section-head"><div class="section-no">12</div><div><h2>Template broadcast akun AE</h2><p>Kirim melalui chat pribadi kepada setiap AE dan ganti seluruh bagian dalam tanda kurung siku.</p></div></div>
+    <div class="broadcast-copy">Halo Kak [NAMA AE],
+
+Akun CRM Lead Kemitraan Kakak sudah aktif.
+
+Link login:
+https://crm.suksesmakmurintertama.co.id
+
+Email: [EMAIL AKUN AE]
+Password sementara: [PASSWORD AKUN AE]
+
+Panduan penggunaan terlampir. Setelah login, mohon cek Dashboard, lead yang perlu di-follow-up, dan menu Lelang Lead.
+
+Setiap selesai menghubungi mitra, wajib simpan hasil percakapan, status terbaru, dan jadwal follow-up berikutnya melalui tab Update.
+
+Data lelang dapat diambil oleh AE lain juga, jadi berlaku siapa cepat dia dapat. Setelah mengambil data lelang, segera hubungi mitra dan catat hasilnya di CRM.
+
+Mohon jaga email dan password ini. Jangan kirim ke grup atau diberikan kepada orang lain. Jika tidak bisa login, kirim screenshot kendalanya ke Admin CRM.</div>
+    <h3>Checklist sebelum mengirim</h3>
+    <ul class="checklist"><li>Ganti nama AE, email, dan password sementara.</li><li>Kirim satu per satu melalui chat pribadi, bukan grup.</li><li>Lampirkan Manual Book Khusus AE versi terbaru.</li><li>Pastikan akun berstatus aktif dan role pengguna adalah AE.</li><li>Minta AE mencoba login dan mengonfirmasi bahwa Dashboard dapat dibuka.</li></ul>
+    <div class="callout danger"><strong>Jangan memakai satu password untuk semua AE</strong>Gunakan password berbeda untuk setiap akun. Bila password terlanjur terkirim ke grup, minta Admin segera menggantinya.</div>
+    <h3>Template pengumuman grup tanpa password</h3>
+    <div class="broadcast-copy">Halo tim AE, CRM Lead Kemitraan sudah dapat digunakan melalui:
+https://crm.suksesmakmurintertama.co.id
+
+Detail akun akan dikirim melalui chat pribadi masing-masing. Mohon jangan membagikan password ke grup. Manual penggunaan juga akan dikirim sebagai panduan kerja.</div>
+    <div class="footer"><span>12 · Template broadcast akun</span><span>Versi 3.0 · Desember 2026</span></div>
   </section>
 </body>
 </html>

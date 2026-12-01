@@ -9,6 +9,8 @@ coverage/
 npm-debug.log*
 *.tsbuildinfo
 .artifacts/
+output/
+tmp/
 public/uploads/*
 !public/uploads/.gitkeep
 release/
