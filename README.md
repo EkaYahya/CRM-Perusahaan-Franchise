@@ -1,82 +1,168 @@
 # CRM Lead Kemitraan
 
-Aplikasi CRM multi-pengguna untuk Digital Marketing, Account Executive, Lead AE, dan Manajemen. Dibangun dengan Next.js, React, dan MySQL; antarmuka berbahasa Indonesia dan mobile-first.
+> CRM operasional berbahasa Indonesia untuk mengelola lead kemitraan dari akuisisi, distribusi ke Account Executive, follow-up, pipeline, hingga laporan performa dan biaya iklan.
 
-## Versi lokal
+![Next.js](https://img.shields.io/badge/Next.js-16.3.6-000000?logo=nextdotjs)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8%2B-4479A1?logo=mysql&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22%2B-5FA04E?logo=nodedotjs&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-18%20passed-0F766E)
 
-Versi lokal memakai data demo di memori dan tidak pernah menyentuh database produksi. Salin `.env.local.example` menjadi `.env.development.local`, lalu jalankan:
+![Dashboard CRM Lead Kemitraan](docs/screenshots/dashboard-desktop.png)
+
+## Tentang proyek
+
+CRM Lead Kemitraan dibangun untuk menyatukan pekerjaan Digital Marketing, Account Executive, Lead AE, dan Management dalam satu alur yang dapat diaudit. Aplikasi ini menangani pembagian lead, tindak lanjut harian, template WhatsApp, pipeline penjualan, daur ulang data lama, laporan kinerja, dan biaya iklan harian.
+
+Antarmuka dirancang **mobile-first** karena AE melakukan sebagian besar update langsung dari ponsel setelah menghubungi calon mitra. Versi lokal memakai data demo di memori, sedangkan produksi memakai MySQL dan dapat dijalankan sebagai aplikasi Node.js di cPanel.
+
+## Fitur utama
+
+- Dashboard berbasis peran dengan prioritas lead belum dihubungi dan follow-up jatuh tempo.
+- Manajemen lead dengan pencarian, filter, pembagian AE, koreksi admin, dan deteksi duplikat WhatsApp + brand.
+- Form update terpadu untuk status, jenis aktivitas, hasil komunikasi, nilai potensi/deal, dan jadwal follow-up berikutnya.
+- Template WhatsApp bawaan dan template pribadi dengan variabel nama, brand, dan AE.
+- Pipeline sembilan tahap dengan riwayat status, pengguna, dan waktu perubahan.
+- **Obral Data Lama** untuk mengambil kembali lead Lost/Drop atau lead milik AE nonaktif tanpa menghapus riwayat.
+- Laporan performa brand dan AE, jumlah update, jadwal follow-up, konversi, dan ekspor CSV.
+- Pencatatan biaya kampanye harian untuk menghitung CPL dan biaya per deal.
+- Impor CSV/XLSX dengan preview, pemetaan kolom, validasi, dan ringkasan hasil.
+- Pengelolaan pengguna, brand, logo, kampanye, status pipeline, dan identitas aplikasi oleh admin.
+- RBAC untuk Admin/DM, AE, Lead AE, dan Management.
+- Deployment standalone Next.js untuk cPanel dengan folder upload persisten.
+
+## Tampilan aplikasi
+
+### Operasional lead
+
+| Daftar lead | Detail dan follow-up |
+|---|---|
+| ![Daftar lead desktop](docs/screenshots/lead-management-desktop.png) | ![Detail lead desktop](docs/screenshots/lead-detail-desktop.png) |
+
+### Pipeline dan laporan
+
+| Pipeline penjualan | Laporan performa |
+|---|---|
+| ![Pipeline desktop](docs/screenshots/pipeline-desktop.png) | ![Laporan performa desktop](docs/screenshots/reports-desktop.png) |
+
+### Biaya iklan dan daur ulang lead
+
+| Biaya iklan harian | Obral Data Lama |
+|---|---|
+| ![Biaya iklan harian](docs/screenshots/daily-ad-costs-desktop.png) | ![Obral Data Lama desktop](docs/screenshots/old-data-sale-desktop.png) |
+
+### Pengalaman mobile AE
+
+<p align="center">
+  <img src="docs/screenshots/lead-list-mobile.png" width="23%" alt="Daftar lead mobile" />
+  <img src="docs/screenshots/lead-update-mobile.png" width="23%" alt="Update lead mobile" />
+  <img src="docs/screenshots/whatsapp-template-mobile.png" width="23%" alt="Template WhatsApp mobile" />
+  <img src="docs/screenshots/old-data-sale-mobile.png" width="23%" alt="Obral Data Lama mobile" />
+</p>
+
+## Alur sistem
+
+```mermaid
+flowchart LR
+    A[Lead masuk<br/>Manual / Import] --> B[Validasi dan deduplikasi]
+    B --> C[Distribusi ke AE]
+    C --> D[Kontak dan aktivitas]
+    D --> E[Jadwal follow-up]
+    E --> F[Pipeline penjualan]
+    F -->|Deal| G[Laporan nilai deal]
+    F -->|Lost / Drop| H[Obral Data Lama]
+    H --> C
+    I[Biaya iklan harian] --> J[CPL dan biaya per deal]
+    G --> J
+```
+
+### Hak akses
+
+| Peran | Akses utama |
+|---|---|
+| Admin / Digital Marketing | Seluruh lead, distribusi, pengguna, master data, impor, biaya iklan, laporan, dan pengaturan. |
+| Account Executive | Lead sendiri, input lead pribadi, update aktivitas, follow-up, pipeline, template WhatsApp, dan data lama. |
+| Lead AE | Seluruh fungsi AE serta monitoring lead dan progres anggota timnya. |
+| Management | Dashboard dan laporan dalam mode baca. |
+
+## Teknologi
+
+- Next.js 16 App Router dan React 19
+- TypeScript
+- MySQL/MariaDB dengan `mysql2`
+- Session server-side, cookie `httpOnly`, bcrypt, dan role-based access control
+- Zod untuk validasi input
+- ExcelJS untuk impor spreadsheet
+- Vitest dan ESLint untuk quality gate
+- Next.js standalone output untuk deployment cPanel
+
+## Menjalankan versi lokal
+
+Persyaratan: Node.js 22+ dan npm.
 
 ```bash
+git clone <URL_REPOSITORY_ANDA>
+cd crm-lead-kemitraan
+cp .env.local.example .env.development.local
 npm install
 npm run dev:local
 ```
 
 Buka `http://localhost:3000`.
 
+### Akun demo
+
 | Peran | Email | Kata sandi |
 |---|---|---|
 | Admin Digital Marketing | `admin@demo.id` | `Demo123!` |
 | Account Executive | `ae@demo.id` | `Demo123!` |
 | Lead AE | `lead@demo.id` | `Demo123!` |
-| Manajemen | `management@demo.id` | `Demo123!` |
+| Management | `management@demo.id` | `Demo123!` |
 
-Mode demo ditandai pada header, datanya reset ketika server dimulai ulang, dan hanya tersedia saat development. Build produksi tidak akan jatuh kembali ke mode demo bila database salah konfigurasi.
-
-## Versi produksi
-
-Target domain: `https://crm.suksesmakmurintertama.co.id`. Gunakan MySQL 8+/MariaDB 10.6+ dan Node.js 22+.
-
-1. Buat database dan user khusus produksi:
-
-```sql
-CREATE DATABASE crm_kemitraan_prod CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'crm_prod'@'localhost' IDENTIFIED BY 'password-yang-kuat';
-GRANT ALL PRIVILEGES ON crm_kemitraan_prod.* TO 'crm_prod'@'localhost';
-FLUSH PRIVILEGES;
-```
-
-2. Salin `.env.production.example` ke environment server, isi seluruh nilai `GANTI_*`, dan pastikan `DEMO_MODE=false`.
-3. Muat environment tersebut lalu jalankan `npm run db:init`.
-4. Jalankan `npm run verify` dan `npm run build:cpanel`.
-
-Database produksi baru tidak berisi lead, aktivitas, kampanye, biaya, sesi, atau akun demo. Hanya pengaturan dasar, empat brand, status pipeline, dan satu admin awal dari environment yang dibuat. Setelah admin terbentuk, hapus `INITIAL_ADMIN_PASSWORD` dari environment.
-
-Paket siap upload berada di `DEPLOY-CPANEL-BARU/crm-smi-cpanel.tar.gz`. Untuk deployment manual cPanel gunakan panduan [`deploy/CPANEL-MANUAL.md`](deploy/CPANEL-MANUAL.md).
-
-## Fitur yang berfungsi
-
-- Login berbasis sesi server, password bcrypt, cookie `httpOnly`, dan pembatasan role.
-- Admin mengelola seluruh lead, brand, status, pengguna, kampanye, biaya iklan harian, impor, pembagian lead, dan identitas aplikasi.
-- Admin dapat membagikan lead kosong kepada AE, memindahkan penanggung jawab, dan mengoreksi informasi lead tanpa menghapus riwayat.
-- AE dan Lead AE dapat memasukkan lead pribadi. Lead AE dapat memantau progres seluruh AE di bawah koordinasinya.
-- Manajemen memiliki akses baca dashboard dan laporan.
-- Deteksi duplikat berdasarkan WhatsApp dan brand.
-- Pipeline sembilan tahap dengan audit pengguna dan waktu pada setiap perubahan status.
-- Aktivitas WhatsApp, telepon, meeting, penawaran, catatan, dan jadwal follow-up.
-- Dashboard, funnel, laporan performa AE, jumlah update follow-up, ekspor CSV, serta laporan per brand.
-- Biaya iklan harian, CPL, dan biaya per deal hanya untuk role yang berhak.
-- Impor CSV/XLSX dengan pratinjau, pemetaan kolom, validasi, dan ringkasan hasil.
-- Logo website dan logo tiap brand dapat diunggah admin.
-- UI desktop dan mobile dengan navbar bawah pada HP.
+Mode demo hanya aktif pada development. Data tersimpan sementara di memori dan kembali ke kondisi awal ketika server dimulai ulang.
 
 ## Verifikasi
 
 ```bash
 npm run verify
+```
+
+Perintah tersebut menjalankan lint, 18 pengujian alur bisnis, pemeriksaan TypeScript, dan build produksi. Pengujian mencakup normalisasi WhatsApp, deduplikasi, aktivitas, perubahan status, audit, akses tim, biaya harian, koreksi admin, dan alur Obral Data Lama.
+
+## Deployment cPanel
+
+Produksi membutuhkan MySQL 8+/MariaDB 10.6+ dan Node.js 22+.
+
+```bash
 npm run build:cpanel
 ```
 
-Pengujian otomatis mencakup normalisasi WhatsApp, duplikat, aktivitas, perubahan Deal, audit, akses tim, koreksi admin, biaya harian, dan migrasi state demo. Endpoint health tersedia di `/api/health`.
+Arsip upload dibuat di `DEPLOY-CPANEL-BARU/crm-smi-cpanel.tar.gz`. Lihat [panduan deployment cPanel](deploy/CPANEL-MANUAL.md) untuk konfigurasi aplikasi, environment, database, dan proses restart.
 
-## Integrasi Meta Lead Ads
+> File `.env`, kredensial database, data produksi, dan folder upload tidak disimpan di repository. Seluruh screenshot menggunakan data demo.
 
-Struktur atribusi sudah tersedia, tetapi integrasi tetap ditandai belum aktif. Penyambungan membutuhkan Meta App ID dan App Secret, Page/Form ID, access token dengan izin yang sesuai, akses Business Manager/Page, URL HTTPS callback, dan verify token.
+## Dokumentasi pengguna
+
+- [Manual Book khusus Account Executive](docs/Manual-Book-CRM-Khusus-AE-20261201.pdf)
+- [Manual Book CRM lengkap](docs/Manual-Book-CRM-Lead-Kemitraan-20260930.pdf)
 
 ## Struktur penting
 
-- `database/schema.sql` — skema MySQL dan master data awal.
-- `scripts/init-db.mjs` — migrasi non-destruktif dan pembuatan admin awal.
-- `lib/data.ts` — aturan akses, query, duplikat, audit, dashboard, dan laporan.
-- `app/api` — endpoint server tervalidasi.
-- `app/(crm)` — halaman aplikasi.
-- `deploy` — konfigurasi dan panduan deployment.
+```text
+app/                  halaman dan API Next.js
+components/           komponen UI dan form interaktif
+lib/                  autentikasi, akses data, aturan bisnis, dan demo store
+database/schema.sql   skema dan master data awal
+scripts/init-db.mjs   migrasi non-destruktif dan bootstrap admin
+deploy/               konfigurasi serta panduan cPanel
+tests/                 pengujian alur bisnis
+docs/                  manual book dan screenshot portfolio
+```
+
+## Status integrasi
+
+Struktur atribusi kampanye sudah tersedia. Integrasi otomatis Meta Lead Ads belum diaktifkan karena membutuhkan Meta App, Page/Form ID, access token, izin Business Manager, callback HTTPS, dan verify token milik environment produksi.
+
+---
+
+Proyek portfolio full-stack yang berfokus pada workflow CRM nyata, keamanan akses, audit aktivitas, pengalaman mobile, dan deployment cPanel.
