@@ -101,8 +101,8 @@ flowchart LR
 Persyaratan: Node.js 22+ dan npm.
 
 ```bash
-git clone <URL_REPOSITORY_ANDA>
-cd crm-lead-kemitraan
+git clone https://github.com/EkaYahya/CRM-Perusahaan-Franchise.git
+cd CRM-Perusahaan-Franchise
 cp .env.local.example .env.development.local
 npm install
 npm run dev:local

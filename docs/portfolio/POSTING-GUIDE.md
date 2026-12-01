@@ -42,7 +42,7 @@ Next.js 16, React 19, TypeScript, MySQL, Zod, ExcelJS, Vitest, dan deployment No
 Dalam proyek ini saya mengerjakan alur bisnis, database, autentikasi, UI responsif, pengujian, deployment, dan dokumentasi pengguna.
 
 Repository:
-https://github.com/EkaYahya/CRM
+https://github.com/EkaYahya/CRM-Perusahaan-Franchise
 
 #FullStackDeveloper #NextJS #TypeScript #MySQL #CRM #WebDevelopment #UIUX #PortfolioProject
 ```
