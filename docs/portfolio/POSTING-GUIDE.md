@@ -6,7 +6,7 @@
 |---|---|
 | `01-dribbble-cover.png` | Cover utama Dribbble/Behance atau thumbnail portfolio. |
 | `02-desktop-journey.png` | Showcase alur Dashboard → Follow-up → Performance. |
-| `03-mobile-workflow.png` | Post portrait LinkedIn/Instagram tentang workflow mobile AE. |
+| `03-mobile-workflow.png` | Post portrait LinkedIn/Instagram tentang workflow mobile tim sales. |
 | `04-feature-overview.png` | Post persegi untuk menjelaskan pipeline, recycle data, dan biaya iklan. |
 | `05-linkedin-cover.png` | Slide pembuka carousel LinkedIn. |
 | `06-linkedin-closing.png` | Slide penutup carousel LinkedIn dan rangkuman teknologi. |
@@ -34,7 +34,7 @@ Beberapa fokus utama dalam proyek ini:
 • Pipeline penjualan sembilan tahap
 • Recycle lead melalui fitur Obral Data Lama
 • Laporan performa dan biaya iklan harian
-• Antarmuka mobile-first untuk pekerjaan AE di lapangan
+• Antarmuka mobile-first untuk pekerjaan tim sales di lapangan
 
 Tech stack:
 Next.js 16, React 19, TypeScript, MySQL, Zod, ExcelJS, Vitest, dan deployment Node.js di cPanel.
